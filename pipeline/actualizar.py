@@ -71,16 +71,27 @@ def main(completo=False):
         mensual = pd.concat([mens_prev.drop(columns=[c for c in cols_rf if c in mens_prev], errors="ignore"), m_new],
                             ignore_index=True).sort_values("mes").reset_index(drop=True)
 
-        # --- clasificador: se reentrena en cada ejecución con los últimos meses válidos
-        clf, rf_info = H.entrenar_rf(clave, mensual)
+        # --- clasificador: se reentrena en cada ejecución (si falla, el resto del proceso sigue)
         rf_prev = mens_prev[["mes"] + [c for c in cols_rf if c in mens_prev]] if not mens_prev.empty and "area_agua_rf_km2" in mens_prev else pd.DataFrame(columns=["mes"] + cols_rf)
-        meses_rf = [m for m in mensual[mensual.calidad.isin(["valido", "parcial"])].mes if primera or m in meses_calc]
-        rf_new = H.aplicar_rf(clave, clf, meses_rf)
-        rf_all = pd.concat([rf_prev[~rf_prev.mes.isin(rf_new.mes)], rf_new], ignore_index=True)
-        mensual = mensual.merge(rf_all, on="mes", how="left")
-        v = mensual.query("calidad == 'valido'")
-        rf_info["iou_rf_ndwi_mediana"] = round(float(v.iou_rf_ndwi.median()), 4) if v.iou_rf_ndwi.notna().any() else None
-        rf_info["area_rf_mediana_km2"] = round(float(v.area_agua_rf_km2.median()), 3) if v.area_agua_rf_km2.notna().any() else None
+        rf_viejo = _leer_json(DATOS / f"clasificador_{clave}.json", {}).get("metodo_version") != H.RF_VERSION
+        if rf_viejo:
+            rf_prev = pd.DataFrame(columns=["mes"] + cols_rf)
+        try:
+            clf, rf_info = H.entrenar_rf(clave, mensual)
+            meses_rf = [m for m in mensual[mensual.calidad.isin(["valido", "parcial"])].mes
+                        if primera or rf_viejo or m in meses_calc or m not in set(rf_prev.mes)]
+            rf_new = H.aplicar_rf(clave, clf, meses_rf)
+            rf_all = pd.concat([rf_prev[~rf_prev.mes.isin(rf_new.mes)], rf_new], ignore_index=True)
+            mensual = mensual.merge(rf_all, on="mes", how="left")
+            rf_info = H.criterio_rf(rf_info, mensual)
+            print(f"  clasificador: exactitud (meses no vistos) {rf_info['exactitud_global']} · kappa {rf_info['kappa']} · "
+                  f"IoU con NDWI {rf_info['iou_rf_ndwi_mediana']} → {rf_info['estado']}", flush=True)
+        except Exception as exc:
+            print("  CLASIFICADOR FALLÓ:", str(exc)[:400], flush=True)
+            clf = None
+            rf_info = {"metodo_version": "error", "estado": "error", "error": str(exc)[:400], "exactitud_global": None}
+            mensual = mensual.merge(rf_prev, on="mes", how="left") if not rf_prev.empty else mensual.assign(
+                area_agua_rf_km2=float("nan"), iou_rf_ndwi=float("nan"))
 
         # --- serie por imagen (solo fechas nuevas)
         diario = _leer_csv(DATOS / f"metricas_diario_{clave}.csv")
@@ -105,7 +116,7 @@ def main(completo=False):
             previas.update(nuevas_alertas)
             bosque["alertas_mensuales"] = [previas[k] for k in sorted(previas)]
         except Exception as exc:
-            print("  RADD no disponible:", str(exc)[:120])
+            print("  RADD no disponible:", str(exc)[:400], flush=True)
         bosque.update({"fuente_perdida": H.FUENTE_HANSEN, "fuente_alertas": H.FUENTE_RADD,
                        "bosque_definicion": f"dosel >= {H.BOSQUE_COBERTURA_MIN} % en 2000"})
         H.BOSQUE[clave] = bosque
