@@ -41,7 +41,10 @@ NECHAD_665 = {"A": 355.85, "B": 1.74, "C": 0.1728}
 DOGLIOTTI = {"rojo": {"A": 228.1, "C": 0.1641}, "nir": {"A": 3078.9, "C": 0.2112}, "mezcla": (0.05, 0.07)}
 
 RF_BANDAS = ["azul", "verde", "rojo", "nir", "swir1", "swir2", "ndwi", "mndwi"]
-RF_ARBOLES, RF_MUESTRAS_CLASE, RF_MESES_ENTRENAMIENTO, RF_SEMILLA = 100, 400, 4, 42
+RF_ARBOLES, RF_MUESTRAS_CLASE, RF_MESES_ENTRENAMIENTO, RF_SEMILLA = 100, 1200, 12, 42
+RF_ANILLO_M = (300, 1500)      # anillo de tierra para las etiquetas de "no agua"
+RF_IOU_MIN = 0.7
+RF_VERSION = "2"
 JRC_OCC_AGUA = 80
 
 HYBAS_NIVEL = 12
@@ -524,42 +527,108 @@ def metricas_mensuales(clave, meses, bloque=3):
     return calidad_lluvia(m)
 
 
-def entrenar_rf(clave, mensual):
+def etiquetas_rf(clave):
+    """Etiquetas de referencia independientes de la imagen del mes.
+
+    agua    = interior del dominio (agua todos los años 2017-2021 en JRC YearlyHistory, menos 40 m de borde)
+    no agua = anillo entre RF_ANILLO_M[0] y RF_ANILLO_M[1] alrededor del embalse con ocurrencia JRC = 0 %
+    Así ambas clases quedan bien representadas aunque la ocurrencia JRC del embalse sea baja
+    (agua oscura en cañón, como en Amaní).
+    """
+    geo = GEOS[clave]
     occ = ee.Image("JRC/GSW1_4/GlobalSurfaceWater").select("occurrence").unmask(0)
-    etiqueta = ee.Image(2).where(occ.gte(JRC_OCC_AGUA), 1).where(occ.eq(0), 0).rename("clase")
-    etiqueta = etiqueta.updateMask(etiqueta.neq(2))
-    zona_rf = GEOS[clave]["dominio"].buffer(1500)
-    meses_ent = mensual[mensual.calidad == "valido"].mes.tolist()[-RF_MESES_ENTRENAMIENTO:]
-    muestras = None
+    fc = lambda g: ee.FeatureCollection([ee.Feature(g)])
+    agua = ee.Image(0).paint(fc(geo["interior"]), 1)
+    externa = ee.Image(0).paint(fc(geo["dominio"].buffer(RF_ANILLO_M[1])), 1)
+    cerca = ee.Image(0).paint(fc(geo["dominio"].buffer(RF_ANILLO_M[0])), 1)
+    tierra = externa.And(cerca.Not()).And(occ.eq(0))
+    et = ee.Image(2).where(tierra, 0).where(agua, 1).rename("clase").toInt()
+    return et.updateMask(et.neq(2)), geo["dominio"].buffer(RF_ANILLO_M[1])
+
+
+def _meses_repartidos(meses, n):
+    if len(meses) <= n:
+        return list(meses)
+    idx = np.unique(np.round(np.linspace(0, len(meses) - 1, n)).astype(int))
+    return [meses[i] for i in idx]
+
+
+def _metricas_clf(clf, prueba):
+    mc = prueba.classify(clf).errorMatrix("clase", "classification", [0, 1])
+    return ee.Dictionary({"matriz": mc.array(), "exactitud": mc.accuracy(), "kappa": mc.kappa(),
+                          "productor": mc.producersAccuracy(), "usuario": mc.consumersAccuracy(),
+                          "n_prueba": prueba.size()})
+
+
+def entrenar_rf(clave, mensual):
+    """Random Forest de agua/no agua con validación en MESES NO VISTOS.
+
+    1. Se eligen hasta RF_MESES_ENTRENAMIENTO meses válidos repartidos en todo el registro
+       (no solo los últimos: el estado del agua y del sensor cambia entre temporadas).
+    2. En cada mes se toma el mismo número de píxeles por clase (muestreo estratificado balanceado).
+    3. Validación: uno de cada tres meses se deja fuera; el modelo se entrena con los demás y se
+       evalúa en esos meses no vistos. 4. El modelo final se entrena con todos los meses.
+    """
+    etiqueta, zona_rf = etiquetas_rf(clave)
+    validos = mensual[mensual.calidad == "valido"].mes.tolist()
+    meses_ent = _meses_repartidos(validos, RF_MESES_ENTRENAMIENTO)
+    n_mes = max(40, RF_MUESTRAS_CLASE // max(len(meses_ent), 1))
+    muestras = []
     for k, mes in enumerate(meses_ent):
         comp = compuesto_mensual(COLS[clave], fechas_del_mes(clave, mes))
         s = comp.select(RF_BANDAS).addBands(etiqueta).stratifiedSample(
-            numPoints=RF_MUESTRAS_CLASE, classBand="clase", region=zona_rf, scale=ESCALA_M,
-            seed=RF_SEMILLA + k, tileScale=4, geometries=False)
-        muestras = s if muestras is None else muestras.merge(s)
-    muestras = muestras.randomColumn("aleatorio", RF_SEMILLA)
-    ent = muestras.filter(ee.Filter.lt("aleatorio", 0.7))
-    prueba = muestras.filter(ee.Filter.gte("aleatorio", 0.7))
-    clf = ee.Classifier.smileRandomForest(numberOfTrees=RF_ARBOLES, seed=RF_SEMILLA).train(ent, "clase", RF_BANDAS)
-    mc = prueba.classify(clf).errorMatrix("clase", "classification")
-    res = _get_info(ee.Dictionary({
-        "matriz": mc.array(), "exactitud": mc.accuracy(), "kappa": mc.kappa(),
-        "productor": mc.producersAccuracy(), "usuario": mc.consumersAccuracy(),
-        "n_entrenamiento": ent.size(), "n_prueba": prueba.size(),
-        "importancia": ee.Dictionary(clf.explain()).get("importance")}))
+            numPoints=n_mes, classBand="clase", classValues=[0, 1], classPoints=[n_mes, n_mes],
+            region=zona_rf, scale=ESCALA_M, seed=RF_SEMILLA + k, tileScale=4, geometries=False)
+        grupo = k % 3
+        muestras.append(s.map(lambda f: f.set("grupo_mes", grupo)))   # map se traza al llamarlo
+    todas = ee.FeatureCollection(muestras).flatten()
+    if len(meses_ent) >= 3:
+        ent, prueba = todas.filter(ee.Filter.neq("grupo_mes", 2)), todas.filter(ee.Filter.eq("grupo_mes", 2))
+        meses_prueba = [m for k, m in enumerate(meses_ent) if k % 3 == 2]
+        validacion = "meses no vistos: 1 de cada 3 meses de entrenamiento se reservó para la prueba"
+    else:
+        todas = todas.randomColumn("aleatorio", RF_SEMILLA)
+        ent, prueba = todas.filter(ee.Filter.lt("aleatorio", 0.7)), todas.filter(ee.Filter.gte("aleatorio", 0.7))
+        meses_prueba = []
+        validacion = "partición aleatoria 70/30 (menos de 3 meses válidos)"
+    rf = lambda: ee.Classifier.smileRandomForest(numberOfTrees=RF_ARBOLES, seed=RF_SEMILLA)
+    clf_val = rf().train(ent, "clase", RF_BANDAS)
+    clf = rf().train(todas, "clase", RF_BANDAS)
+    res = _get_info(_metricas_clf(clf_val, prueba).combine(ee.Dictionary({
+        "n_entrenamiento": ent.size(), "n_total": todas.size(),
+        "n_agua": todas.filter(ee.Filter.eq("clase", 1)).size(),
+        "n_no_agua": todas.filter(ee.Filter.eq("clase", 0)).size(),
+        "importancia": ee.Dictionary(clf.explain()).get("importance")})))
     imp = res["importancia"] or {}
     tot = sum(imp.values()) or 1
-    info = {"modelo": f"Random Forest ({RF_ARBOLES} árboles)", "variables": RF_BANDAS, "meses_entrenamiento": meses_ent,
-            "etiquetas": f"JRC GSW ocurrencia: agua ≥ {JRC_OCC_AGUA} %, no agua = 0 %",
-            "n_entrenamiento": res["n_entrenamiento"], "n_prueba": res["n_prueba"],
+    prod, usu = res["productor"], res["usuario"]
+    info = {"modelo": f"Random Forest ({RF_ARBOLES} árboles)", "metodo_version": RF_VERSION,
+            "variables": RF_BANDAS, "meses_entrenamiento": meses_ent, "meses_prueba": meses_prueba,
+            "etiquetas": (f"agua = interior del dominio JRC 2017-2021 (−{BUFFER_INTERIOR_M} m); no agua = anillo "
+                          f"{RF_ANILLO_M[0]}-{RF_ANILLO_M[1]} m con ocurrencia JRC 0 %"),
+            "muestras_por_clase_y_mes": n_mes, "n_agua": res["n_agua"], "n_no_agua": res["n_no_agua"],
+            "n_entrenamiento": res["n_entrenamiento"], "n_prueba": res["n_prueba"], "validacion": validacion,
             "exactitud_global": round(res["exactitud"], 4), "kappa": round(res["kappa"], 4),
-            "exactitud_productor": {"no_agua": round(res["productor"][0][0], 4), "agua": round(res["productor"][1][0], 4)},
-            "exactitud_usuario": {"no_agua": round(res["usuario"][0][0], 4), "agua": round(res["usuario"][0][1], 4)},
+            "exactitud_productor": {"no_agua": round(prod[0][0], 4), "agua": round(prod[1][0], 4)},
+            "exactitud_usuario": {"no_agua": round(usu[0][0], 4), "agua": round(usu[0][1], 4)},
             "matriz_confusion": res["matriz"],
             "importancia_relativa": {k: round(v / tot, 4) for k, v in sorted(imp.items(), key=lambda x: -x[1])},
-            "limitacion": "prueba no independiente espacialmente: la exactitud tiende a sobreestimarse",
+            "limitacion": ("las muestras de prueba vienen de meses no vistos pero del mismo embalse; "
+                           "píxeles vecinos se parecen, así que la exactitud sigue siendo optimista"),
             "entrenado_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     return clf, info
+
+
+def criterio_rf(info, mensual):
+    """Control de cordura: el área del clasificador debe coincidir con la del NDWI."""
+    v = mensual.query("calidad == 'valido'")
+    iou = float(v.iou_rf_ndwi.median()) if v.iou_rf_ndwi.notna().any() else None
+    info["iou_rf_ndwi_mediana"] = round(iou, 4) if iou is not None else None
+    info["area_rf_mediana_km2"] = round(float(v.area_agua_rf_km2.median()), 3) if v.area_agua_rf_km2.notna().any() else None
+    info["area_ndwi_mediana_km2"] = round(float(v.area_agua_km2.median()), 3) if len(v) else None
+    info["estado"] = "aceptado" if iou is not None and iou >= RF_IOU_MIN else "revisar"
+    info["criterio"] = f"aceptado si la IoU mediana RF–NDWI en meses válidos es ≥ {RF_IOU_MIN}"
+    return info
 
 
 def aplicar_rf(clave, clf, meses):
