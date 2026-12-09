@@ -671,24 +671,40 @@ def perdida_bosque(clave):
                               for g in r["groups"] if g["anio"] and g["anio"] > 0]}
 
 
+def _indice_mes_radd(fecha):
+    """Banda Date de RADD (yyDOY, p. ej. 24032 = 1 feb 2024) → índice de mes año·12 + (mes − 1)."""
+    f = fecha.toFloat()
+    anio = f.divide(1000).floor()
+    doy = f.mod(1000)
+    bisiesto = anio.mod(4).eq(0)
+    mes0 = ee.Image(0)
+    for i, corte in enumerate([31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]):
+        mes0 = mes0.add(doy.gt(bisiesto.multiply(1 if i >= 1 else 0).add(corte)))
+    return anio.add(2000).multiply(12).add(mes0).toInt().rename("idx")
+
+
 def alertas_radd(clave, meses):
+    """Hectáreas de alertas RADD de alta confianza (Alert = 3) por mes en la cuenca.
+
+    Una sola reducción agrupada por mes: pedir un mes por consulta hace que Earth Engine
+    rechace la tarea ("Too many concurrent aggregations") en cuencas grandes como Betania.
+    """
+    if not meses:
+        return []
     cu = CUENCAS[clave]["geom"]
-    ha = ee.Image.pixelArea().divide(1e4)
+    ha = ee.Image.pixelArea().divide(1e4).rename("ha")
     col = (ee.ImageCollection(RADD_ID).filterMetadata("layer", "contains", "alert")
            .filterMetadata("geography", "equals", "sa"))
     img = ee.Image(col.sort("system:time_end", False).first())
     alerta, fecha = img.select("Alert"), img.select("Date")
-    feats = []
-    for mes in meses:
-        d0 = pd.Timestamp(mes + "-01"); d1 = d0 + pd.offsets.MonthBegin(1)
-        msk = alerta.eq(3).And(fecha.gte(_codigo_radd(d0))).And(fecha.lt(_codigo_radd(d1)))
-        feats.append(ee.Feature(None, ha.updateMask(msk).reduceRegion(ee.Reducer.sum(), cu, 30, maxPixels=1e13, tileScale=8)).set("mes", mes))
-    res = _get_info(ee.FeatureCollection(feats))
-    out = []
-    for f in res["features"]:
-        vals = [v for k, v in f["properties"].items() if k != "mes"]
-        out.append({"mes": f["properties"]["mes"], "ha": round((vals[0] if vals else 0) or 0, 2)})
-    return out
+    d0 = pd.Timestamp(meses[0] + "-01"); d1 = pd.Timestamp(meses[-1] + "-01") + pd.offsets.MonthBegin(1)
+    msk = alerta.eq(3).And(fecha.gte(_codigo_radd(d0))).And(fecha.lt(_codigo_radd(d1)))
+    capa = ha.addBands(_indice_mes_radd(fecha)).updateMask(msk)
+    r = _get_info(capa.reduceRegion(ee.Reducer.sum().group(groupField=1, groupName="idx"), cu, 30,
+                                    maxPixels=1e13, tileScale=16))
+    por_mes = {int(g["idx"]): g["sum"] for g in (r.get("groups") or [])}
+    idx = lambda m: int(m[:4]) * 12 + int(m[5:7]) - 1
+    return [{"mes": m, "ha": round(por_mes.get(idx(m), 0.0) or 0.0, 2)} for m in meses]
 
 
 def poligono_mes(clave, fila):
