@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual · HERMES Monitor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono&display=swap">
+<style>
+body{margin:0;background:#eef1f5;color:#1b2430;font:15px/1.6 'IBM Plex Sans',system-ui,sans-serif}
+.top{background:#0f2a44;color:#fff;padding:14px 22px;display:flex;gap:16px;align-items:center}.top b{letter-spacing:.08em}.top a{color:#c3d0dd;margin-left:auto}
+main{max-width:900px;margin:22px auto;background:#fff;border:1px solid #d9dee5;border-radius:12px;padding:28px 34px}
+h1{color:#0f2a44;font-size:26px;margin-top:0}h2{color:#0f2a44;border-top:1px solid #e3e7ec;padding-top:18px;margin-top:30px}h3{color:#1d4268}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0}th,td{border-bottom:1px solid #e3e7ec;padding:7px 9px;text-align:left;vertical-align:top}th{color:#5b6675;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+code{font-family:'IBM Plex Mono',monospace;background:#f3f5f8;border-radius:4px;padding:1px 5px;font-size:13px}a{color:#1f5a8a;word-break:break-word}
+@media (max-width:600px){main{margin:0;border-radius:0;padding:18px}table{font-size:12.5px}}
+</style></head><body><div class="top"><b>HERMES</b><span>Manual de usuario</span><a href="./">← Volver al dashboard</a></div><main>
+<h1 id="manual-de-usuario-preliminar-hermes-monitor-o3">Manual de usuario preliminar · HERMES Monitor (O3)</h1>
+<p>Proyecto HERMES 64400 · Universidad Nacional de Colombia, sede Manizales · versión O3-v1.0 · 9 de diciembre de 2026</p>
+<p>HERMES Monitor publica cada día, sin intervención manual, indicadores satelitales de sedimento, lámina de agua, clorofila, lluvia y deforestación para los embalses Amaní (Central Miel I) y Betania. Este manual explica cómo usar el dashboard, cómo funciona la actualización automática y qué hacer cuando algo falla.</p>
+<h2 id="1-accesos">1. Accesos</h2>
+<table>
+<thead>
+<tr>
+<th>Recurso</th>
+<th>Dirección</th>
+<th>Para qué</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dashboard</td>
+<td><a href="https://ojaco12.github.io/hermes-monitor/">https://ojaco12.github.io/hermes-monitor/</a></td>
+<td>Consultar el estado de los embalses en el navegador (PC o celular)</td>
+</tr>
+<tr>
+<td>Dashboard incrustado</td>
+<td><a href="https://ojaco12.github.io/hermes-monitor/?embalse=amani&amp;embed=1#panorama">https://ojaco12.github.io/hermes-monitor/?embalse=amani&amp;embed=1#panorama</a></td>
+<td>Vista compacta, sin barra lateral, para la app móvil</td>
+</tr>
+<tr>
+<td>Datos abiertos (API v1)</td>
+<td><a href="https://ojaco12.github.io/hermes-monitor/api/v1/">https://ojaco12.github.io/hermes-monitor/api/v1/</a></td>
+<td>Archivos JSON, CSV, GeoJSON y PNG que leen el dashboard y la app</td>
+</tr>
+<tr>
+<td>Código fuente</td>
+<td><a href="https://github.com/ojaco12/hermes-monitor">https://github.com/ojaco12/hermes-monitor</a></td>
+<td>Proceso automático, constructor de la API, dashboard y explorador</td>
+</tr>
+<tr>
+<td>Ejecuciones automáticas</td>
+<td><a href="https://github.com/ojaco12/hermes-monitor/actions">https://github.com/ojaco12/hermes-monitor/actions</a></td>
+<td>Ver el historial diario, lanzar una actualización a mano</td>
+</tr>
+<tr>
+<td>Cuaderno O3</td>
+<td>03_O3_Procesamiento_Dashboard_HERMES_GEE.ipynb</td>
+<td>Reproducir y explicar todo el procesamiento en Google Colab</td>
+</tr>
+</tbody>
+</table>
+<p>No se necesita usuario ni contraseña para el dashboard ni para los datos. El proceso automático entra a Earth Engine con una credencial temporal que GitHub obtiene en cada ejecución; no existe ninguna llave guardada.</p>
+<h2 id="2-uso-del-dashboard">2. Uso del dashboard</h2>
+<h3 id="21-pantalla-y-navegacion">2.1 Pantalla y navegación</h3>
+<p>La barra lateral izquierda tiene el selector de embalse, las diez secciones, el estado del sistema (última y próxima actualización) y los botones «En vivo» y «Manual». En el celular la barra se abre con el botón ☰ o con el menú desplegable de la parte superior.</p>
+<table>
+<thead>
+<tr>
+<th>Sección</th>
+<th>Código</th>
+<th>Qué muestra</th>
+<th>Para qué sirve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Panorama general</td>
+<td>—</td>
+<td>Indicadores clave, mapa, anomalías, bitácora, serie y forzantes</td>
+<td>Ver el estado del embalse en una pantalla</td>
+</tr>
+<tr>
+<td>Estado hidro-óptico</td>
+<td>S1</td>
+<td>Seis indicadores del periodo elegido y el clasificador de agua</td>
+<td>Revisar cada indicador con su estado y su cambio frente al mes anterior</td>
+</tr>
+<tr>
+<td>Sedimentos en suspensión</td>
+<td>S2</td>
+<td>Siete métodos de detección, su posición en el historial, mapa, gradiente cola–presa, concordancia y calibración</td>
+<td>Comparar métodos y ubicar dónde se concentra el sedimento</td>
+</tr>
+<tr>
+<td>Distribución espacial</td>
+<td>S3</td>
+<td>Mapa grande con capas del mes</td>
+<td>Ver la imagen satelital y el contorno del agua</td>
+</tr>
+<tr>
+<td>Evolución temporal</td>
+<td>S4</td>
+<td>Series mensuales o por imagen de cualquier variable y lámina de agua por tres métodos</td>
+<td>Ver tendencias y descargar datos</td>
+</tr>
+<tr>
+<td>Anomalías y alertas</td>
+<td>S5</td>
+<td>Conteo y historial de valores inusuales</td>
+<td>Saber qué se salió de lo normal y cuándo</td>
+</tr>
+<tr>
+<td>Forzantes de cuenca</td>
+<td>S6</td>
+<td>Lluvia en la cuenca frente a turbidez, pérdida de bosque y alertas de deforestación</td>
+<td>Buscar causas de los cambios en el sedimento</td>
+</tr>
+<tr>
+<td>Bitácora y pronóstico</td>
+<td>S7</td>
+<td>Síntesis por mes, rango esperado del mes siguiente y aciertos</td>
+<td>Seguir el análisis en el tiempo</td>
+</tr>
+<tr>
+<td>Fundamento científico</td>
+<td>S8</td>
+<td>Física, fórmulas, control de calidad, estadística, modelos y limitaciones</td>
+<td>Consultar el respaldo de cada número</td>
+</tr>
+<tr>
+<td>Datos y metadatos</td>
+<td>S9</td>
+<td>Archivos abiertos, control de calidad, integración y procedencia</td>
+<td>Descargar datos y conectar otras aplicaciones</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-controles-de-la-cabecera">2.2 Controles de la cabecera</h3>
+<ol>
+<li><strong>Periodo</strong>: abre el calendario. Se elige primero el año y luego el mes. Cada mes muestra su calidad: ✓ válido (≥ 90 % del embalse visible), ◐ parcial (60–90 %), ✕ no válido (&lt; 60 %). «Mostrar solo meses válidos» desactiva los demás.</li>
+<li><strong>Mensual / Por imagen</strong>: cambia las series entre compuestos mensuales y escenas individuales. «Por imagen» solo está disponible en Amaní.</li>
+<li><strong>Filtros</strong>: elige qué calidades entran en series, mapas y tablas. Las estadísticas (z, pronóstico, concordancia) usan siempre solo meses válidos.</li>
+<li><strong>CSV</strong>: descarga la serie completa del embalse.</li>
+<li>En cada tarjeta, <strong>ⓘ</strong> explica qué muestra, para qué sirve y cómo leerla; <strong>Σ</strong> muestra la fórmula y la referencia científica.</li>
+</ol>
+<h3 id="23-el-mapa">2.3 El mapa</h3>
+<ol>
+<li>Elija la capa: color real, agua (NDWI), turbidez (NDTI), clorofila (NDCI), sedimento estimado (mg/L) o clasificador.</li>
+<li>Elija el fondo: «Satélite alta resolución» (imagen de ~1 m solo para ubicarse) o «Mapa».</li>
+<li>Active o desactive el contorno del agua del mes, el dominio de referencia, la cuenca aportante y la presa.</li>
+<li>Ajuste la opacidad de la capa con el control deslizante.</li>
+<li>Descargue el contorno del mes en GeoJSON.</li>
+</ol>
+<p>Las capas del embalse se publican para los 18 meses válidos o parciales más recientes. Si el mes elegido no tiene imagen, el mapa lo indica y ofrece los meses disponibles. Las mediciones siempre se hacen a 10 m (Sentinel-2); el fondo de alta resolución no se usa para medir.</p>
+<h3 id="24-como-leer-los-estados">2.4 Cómo leer los estados</h3>
+<table>
+<thead>
+<tr>
+<th>Etiqueta</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>● Normal</td>
+<td>El valor está dentro de lo habitual para ese embalse (z robusto menor que 2)</td>
+</tr>
+<tr>
+<td>▲ Atención</td>
+<td>Valor inusual (z robusto entre 2 y 3,5)</td>
+</tr>
+<tr>
+<td>■ Alerta</td>
+<td>Valor muy inusual (z robusto de 3,5 o más)</td>
+</tr>
+<tr>
+<td>○ Sin referencia</td>
+<td>Hay menos de 10 meses válidos para comparar</td>
+</tr>
+<tr>
+<td>◐ Mes parcial</td>
+<td>El valor se muestra pero es orientativo: parte del embalse estaba cubierta por nubes</td>
+</tr>
+<tr>
+<td>▲ Revisar vs óptica</td>
+<td>La lámina por radar se aparta más de 1 km² de la óptica</td>
+</tr>
+</tbody>
+</table>
+<p>La turbidez, la clorofila y la lluvia alertan cuando suben; la lámina de agua alerta cuando baja.</p>
+<h3 id="25-uso-responsable-de-los-numeros">2.5 Uso responsable de los números</h3>
+<ul>
+<li>NDTI, razón rojo/verde, NDSSI y NDCI son <strong>indicadores relativos</strong>: sirven para comparar meses y zonas del mismo embalse, no son concentraciones.</li>
+<li>Los valores en mg/L (sólidos suspendidos) y FNU (turbidez) usan coeficientes publicados para otras aguas y <strong>no están calibrados</strong> en estos embalses: son órdenes de magnitud.</li>
+<li>Una alerta significa «inusual para este embalse», no «peligroso».</li>
+<li>Los modelos matemáticos y su validación científica corresponden al equipo investigador.</li>
+</ul>
+<h2 id="3-actualizacion-automatica">3. Actualización automática</h2>
+<h3 id="31-como-funciona">3.1 Cómo funciona</h3>
+<ol>
+<li>Todos los días a las 10:17 UTC (05:17 hora de Colombia), GitHub Actions ejecuta <code>pipeline/actualizar.py</code>.</li>
+<li>GitHub obtiene una credencial temporal de Google Cloud por federación de identidad (sin llaves) para la cuenta de servicio <code>hermes-bot</code>.</li>
+<li>El proceso busca imágenes nuevas de Sentinel-2 y recalcula el mes en curso y el anterior; reentrena el clasificador y actualiza lluvia y alertas de deforestación.</li>
+<li>Guarda el estado en <code>datos/</code> y publica la API en <code>docs/api/v1/</code>. GitHub Pages la sirve en pocos minutos.</li>
+<li>El dashboard y la app leen la nueva versión al abrirse o recargarse.</li>
+</ol>
+<p>Cada imagen de Sentinel-2 llega a Earth Engine entre uno y tres días después de su toma, así que el sistema funciona en <strong>tiempo casi real</strong>: el dato aparece en la actualización diaria siguiente.</p>
+<h3 id="32-lanzar-una-actualizacion-a-mano">3.2 Lanzar una actualización a mano</h3>
+<ol>
+<li>Entre a <a href="https://github.com/ojaco12/hermes-monitor/actions">https://github.com/ojaco12/hermes-monitor/actions</a> con la cuenta propietaria del repositorio.</li>
+<li>Abra «Actualización diaria HERMES» y pulse <strong>Run workflow</strong>.</li>
+<li>Deje sin marcar «Recalcular todo el periodo» para una actualización normal (unos 15 minutos). Márquelo solo si cambió un método o un parámetro (alrededor de 70 minutos).</li>
+<li>Pulse el botón verde <strong>Run workflow</strong>. El resultado aparece en la lista con ✓ (éxito) o ✕ (falla).</li>
+</ol>
+<h3 id="33-revisar-una-ejecucion">3.3 Revisar una ejecución</h3>
+<p>Abra la ejecución y el paso «Procesar imágenes nuevas y publicar la API». El registro muestra, por embalse, las imágenes nuevas, los meses calculados, la exactitud del clasificador y su coincidencia con el NDWI, y al final el número de archivos publicados. El dashboard muestra la fecha de la última generación en la barra lateral.</p>
+<h2 id="4-cuaderno-o3-en-google-colab">4. Cuaderno O3 en Google Colab</h2>
+<p>El cuaderno reproduce todo el procesamiento con las mismas funciones del proceso automático y explica cada paso. Úselo para revisar resultados, generar figuras o probar cambios de parámetros antes de llevarlos al proceso automático.</p>
+<ol>
+<li>Abra el cuaderno en Google Colab y ejecute la celda de configuración. En <code>PROYECTO_GEE</code> debe estar <code>o3-proyecto-de-sedimentos</code>.</li>
+<li>Autorice Earth Engine con su cuenta cuando Colab lo pida.</li>
+<li>Ejecute las celdas en orden. El procesamiento completo a 10 m tarda alrededor de dos horas; <code>MODO_RAPIDO = True</code> usa 20 m para pruebas.</li>
+<li>La última celda crea <code>hermes_o3_resultados.zip</code> con series, figuras, polígonos, capas, la API y los metadatos.</li>
+</ol>
+<p>Los resultados del cuaderno y los del proceso automático coinciden: en la verificación del 9 de diciembre de 2026 todas las variables medidas fueron idénticas en ambos embalses.</p>
+<h2 id="5-integracion-con-la-app-movil">5. Integración con la app móvil</h2>
+<p>La app puede leer los datos (recomendado para pantallas nativas) o incrustar el dashboard en una vista web con <code>?embed=1</code>. El formato de cada archivo, los campos, las unidades y los niveles de alerta están en el documento «Contrato de datos HERMES · API v1». La pantalla principal de la app debe leer <code>api/v1/&lt;embalse&gt;/resumen.json</code>.</p>
+<h2 id="6-mantenimiento-y-seguridad">6. Mantenimiento y seguridad</h2>
+<table>
+<thead>
+<tr>
+<th>Tarea</th>
+<th>Dónde se hace</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cambiar un umbral o coeficiente</td>
+<td><code>pipeline/hermes_gee.py</code> (constantes al inicio) y la celda 2 del cuaderno; luego ejecutar con «Recalcular todo el periodo»</td>
+</tr>
+<tr>
+<td>Agregar un embalse</td>
+<td>Añadir su entrada al diccionario <code>EMBALSES</code> en <code>pipeline/hermes_gee.py</code> (nombre, región, rectángulo de interés, presa, caja de cuenca) y recalcular todo</td>
+</tr>
+<tr>
+<td>Cambiar la hora de actualización</td>
+<td><code>.github/workflows/actualizar.yml</code>, línea <code>cron</code> (hora UTC)</td>
+</tr>
+<tr>
+<td>Revisar permisos en Google Cloud</td>
+<td>Proyecto <code>o3-proyecto-de-sedimentos</code> → IAM: la cuenta <code>hermes-bot</code> tiene «Earth Engine Resource Writer» y «Service Usage Consumer»</td>
+</tr>
+<tr>
+<td>Restringir quién usa la credencial</td>
+<td>Proyecto → IAM → Workload Identity Federation → grupo <code>github</code>, proveedor <code>hermes</code>: solo acepta el repositorio <code>ojaco12/hermes-monitor</code></td>
+</tr>
+</tbody>
+</table>
+<p>Nunca suba llaves, contraseñas ni archivos de credenciales al repositorio. El sistema no los necesita.</p>
+<h2 id="7-solucion-de-problemas">7. Solución de problemas</h2>
+<table>
+<thead>
+<tr>
+<th>Síntoma</th>
+<th>Causa probable</th>
+<th>Qué hacer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>El dashboard dice «No se pudieron cargar los datos»</td>
+<td>GitHub Pages está publicando o la API no existe aún</td>
+<td>Esperar 2–5 minutos y recargar</td>
+</tr>
+<tr>
+<td>La fecha de «Datos generados» no avanza</td>
+<td>La ejecución diaria falló</td>
+<td>Revisar la última ejecución en Actions y su registro</td>
+</tr>
+<tr>
+<td>Registro con «Permission … denied»</td>
+<td>Falta un permiso a la cuenta de servicio</td>
+<td>Revisar los roles de <code>hermes-bot</code> (sección 6)</td>
+</tr>
+<tr>
+<td>Registro con «Too many concurrent aggregations» o «Computation timed out»</td>
+<td>Earth Engine saturado o consulta muy pesada</td>
+<td>Volver a lanzar a mano; si se repite, reducir el periodo o usar 20 m</td>
+</tr>
+<tr>
+<td>Registro con «CLASIFICADOR FALLÓ»</td>
+<td>El entrenamiento no encontró muestras suficientes</td>
+<td>El resto se publica igual; revisar meses válidos del embalse</td>
+</tr>
+<tr>
+<td>El mapa no muestra capa para un mes</td>
+<td>Ese mes no está entre los 18 más recientes válidos o parciales</td>
+<td>Elegir uno de los meses que ofrece el aviso</td>
+</tr>
+<tr>
+<td>Lámina por radar marcada «Revisar vs óptica»</td>
+<td>Viento, vegetación flotante o cambio de satélite</td>
+<td>Comparar con la óptica y el clasificador en S4</td>
+</tr>
+</tbody>
+</table>
+<h2 id="8-explorador-en-vivo-de-earth-engine">8. Explorador en vivo de Earth Engine</h2>
+<p>El archivo <code>explorador/explorador_en_vivo.js</code> es una aplicación de Earth Engine para ver cualquier fecha directamente desde las imágenes, sin esperar a la actualización diaria. Para publicarla:</p>
+<ol>
+<li>Abra <a href="https://code.earthengine.google.com">https://code.earthengine.google.com</a> con la cuenta del proyecto y cree un script nuevo.</li>
+<li>Pegue el contenido de <code>explorador/explorador_en_vivo.js</code> y guárdelo.</li>
+<li>Pulse <strong>Apps → New App</strong>, elija el proyecto <code>o3-proyecto-de-sedimentos</code>, nombre <code>hermes-explorador</code>, y publique.</li>
+<li>La dirección quedará como <a href="https://o3-proyecto-de-sedimentos.projects.earthengine.app/view/hermes-explorador.">https://o3-proyecto-de-sedimentos.projects.earthengine.app/view/hermes-explorador.</a> Es la que usa el botón «En vivo» del dashboard.</li>
+</ol>
+<h2 id="9-limitaciones-conocidas">9. Limitaciones conocidas</h2>
+<ul>
+<li>Reflectancia de superficie L2A sin corrección de brillo solar ni de adyacencia; la Etapa II propone ACOLITE.</li>
+<li>Zonas del embalse por distancia en línea recta a la presa, no a lo largo del cauce.</li>
+<li>Desde julio de 2026 la lámina por radar en Amaní depende solo de Sentinel-1C; en octubre y noviembre de 2026 se aparta más de 1 km² de la óptica.</li>
+<li>RADD solo cubre bosque húmedo primario; en la cuenca de Amaní no registra alertas de alta confianza.</li>
+<li>El estimado de sólidos suspendidos (Nechad et al., 2010) se satura cuando la reflectancia roja se acerca al coeficiente C: valores de cientos o miles de mg/L, como en Betania en julio de 2025, están fuera del rango válido del algoritmo.</li>
+</ul>
+</main></body></html>
