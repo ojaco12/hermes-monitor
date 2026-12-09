@@ -1,0 +1,63 @@
+name: Actualización diaria HERMES
+
+on:
+  schedule:
+    - cron: "17 10 * * *"     # todos los días 10:17 UTC = 05:17 hora de Colombia
+  workflow_dispatch:           # botón "Run workflow" para ejecutarlo a mano
+    inputs:
+      completo:
+        description: "Recalcular todo el periodo (primera vez o cambio de método)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write        # credencial temporal para Google Cloud (sin llaves guardadas)
+
+concurrency:
+  group: hermes-actualizacion
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Autenticar en Google Cloud (federación de identidad, sin llaves)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/520861464236/locations/global/workloadIdentityPools/github/providers/hermes
+          service_account: hermes-bot@o3-proyecto-de-sedimentos.iam.gserviceaccount.com
+
+      - name: Instalar dependencias
+        run: pip install -r pipeline/requirements.txt
+
+      - name: Procesar imágenes nuevas y publicar la API
+        env:
+          GEE_PROJECT: o3-proyecto-de-sedimentos
+        run: |
+          if [ "${{ inputs.completo }}" = "true" ]; then
+            python pipeline/actualizar.py --completo
+          else
+            python pipeline/actualizar.py
+          fi
+
+      - name: Guardar resultados en el repositorio
+        run: |
+          git config user.name "hermes-bot"
+          git config user.email "hermes-bot@users.noreply.github.com"
+          git add datos docs
+          if git diff --cached --quiet; then
+            echo "Sin cambios: no hubo imágenes nuevas."
+          else
+            git commit -m "Actualización automática $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git push
+          fi
