@@ -671,7 +671,7 @@ function secSeries() {
 function secAlertas() {
   const d = D(); const al = d.al; let h = tileAnomalias('s5', 'S5.1');
   const met = al ? al.metodo : {};
-  h += tile('s7', 'S5.2', 'Cómo se decide una alerta', 'anom', `<div class="tb txt"><div class="formula">Mᵢ = 0,6745 · (xᵢ − mediana) / MAD\natención: Mᵢ ≥ ${met.umbral_atencion ?? 2} · alerta: Mᵢ ≥ ${met.umbral_alerta ?? 3,5}\nmínimo ${met.n_minimo ?? 10} observaciones válidas</div><div>Base: ${esc(met.base || '')}. ${esc(met.nota || '')}</div><div class="note">Turbidez (NDTI), clorofila y lluvia alertan si suben; la lámina de agua (óptica y radar) si baja. ${esc(met.referencia || '')}.</div></div>`);
+  h += tile('s7', 'S5.2', 'Cómo se decide una alerta', 'anom', `<div class="tb txt"><div class="formula">Mᵢ = 0,6745 · (xᵢ − mediana) / MAD\natención: Mᵢ ≥ ${String(met.umbral_atencion ?? 2).replace('.', ',')} · alerta: Mᵢ ≥ ${String(met.umbral_alerta ?? 3.5).replace('.', ',')}\nmínimo ${met.n_minimo ?? 10} observaciones válidas</div><div>Base: ${esc(met.base || '')}. ${esc(met.nota || '')}</div><div class="note">Turbidez (NDTI), clorofila y lluvia alertan si suben; la lámina de agua (óptica y radar) si baja. ${esc(met.referencia || '')}.</div></div>`);
   const hist = (al && al.historico || []).slice().reverse();
   const vars = [...new Set(hist.map((x) => x.variable))];
   const fil = hist.filter((x) => ST.alFiltro === 'todas' || x.variable === ST.alFiltro || x.nivel === ST.alFiltro);
