@@ -1,11 +1,795 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HERMES · Monitoreo satelital de embalses</title>
-<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#1b2430}h1{color:#0f2a44}code{background:#f3f5f8;padding:2px 6px;border-radius:4px}a{color:#1f5a8a}</style></head>
-<body><h1>HERMES · Monitoreo satelital de embalses</h1>
-<p>El dashboard se publica aquí en el Paso 4. Mientras tanto, la API ya está en línea:</p>
-<ul><li><a href="api/v1/estado.json">api/v1/estado.json</a> · última ejecución</li>
-<li><a href="api/v1/catalogo.json">api/v1/catalogo.json</a> · embalses y variables</li>
-<li><a href="api/v1/amani/resumen.json">api/v1/amani/resumen.json</a> · Amaní</li>
-<li><a href="api/v1/betania/resumen.json">api/v1/betania/resumen.json</a> · Betania</li></ul>
-<p>Proyecto HERMES 64400 · Universidad Nacional de Colombia, Sede Manizales.</p></body></html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HERMES · Observatorio satelital de embalses</title>
+<meta name="description" content="Monitoreo satelital de sedimentos y lámina de agua en embalses colombianos · Proyecto HERMES 64400">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--navy:#0f2a44;--navy2:#173a5c;--navy3:#1d4268;--line:#d9dee5;--line2:#c5ccd6;--bg:#eef1f5;--ink:#1b2430;--ink2:#3a4554;--ink3:#5b6675;--ink4:#8a94a3;--link:#1f5a8a;--acc:#b5832a;--accbg:#f8f1e4;
+--ok:#23543a;--okbg:#e6f1ea;--okdot:#3f7d58;--warn:#6d5414;--warnbg:#fbf1d9;--warndot:#c09a3e;--bad:#7d2e27;--badbg:#f6e3e1;--baddot:#a5433a;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--serie:#1f5a8a;--mono:'IBM Plex Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:14px}
+a{color:var(--link)}a:hover{color:var(--navy)}
+button,select,input{font:inherit}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+.mono{font-family:var(--mono)}
+.app{display:flex;min-height:100vh}
+
+.side{flex:none;width:240px;background:var(--navy);color:#fff;display:flex;flex-direction:column;gap:16px;padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{padding:0 6px}.brand b{font-size:18px;letter-spacing:.08em}.brand div{font-size:11px;color:#8fa6bd;line-height:1.4}
+.side label.k{font-size:10px;color:#8fa6bd;text-transform:uppercase;letter-spacing:.08em}
+.side select{font-size:13px;background:var(--navy2);color:#fff;border:1px solid #2d5378;border-radius:6px;padding:8px;width:100%}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;text-decoration:none;font-size:13px;color:#c3d0dd}
+.nav a:hover{background:#163a5e;color:#fff}
+.nav a.on{background:var(--navy3);color:#fff;font-weight:600}
+.nav a .c{margin-left:auto;font-family:var(--mono);font-size:10px;color:#8fa6bd}
+.nav a .n{font-size:10px;font-weight:700;background:var(--baddot);color:#fff;border-radius:999px;padding:1px 6px}
+.status{margin-top:auto;background:var(--navy2);border-radius:10px;padding:10px 12px;font-size:11px;line-height:1.55;color:#c3d0dd}
+.status b{color:#fff;display:flex;align-items:center;gap:6px}
+.sidebtns{display:flex;gap:6px}.sidebtns a{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:#fff;border:1px solid #2d5378;border-radius:6px;padding:8px;text-decoration:none}
+
+.mainwrap{flex:1;min-width:0;display:flex;flex-direction:column}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:14px 22px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:900}
+header.top h1{margin:0;font-size:19px;color:var(--navy)}
+header.top .sub{font-size:12px;color:var(--ink3)}
+.tools{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.neu{background:#f0f2f5;color:var(--ink3);font-weight:500;border:1px solid var(--line)}
+.seg{display:flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden;font-size:12px}
+.seg button{border:0;padding:7px 12px;background:#fff;cursor:pointer;color:var(--ink)}.seg button.on{background:var(--navy);color:#fff}
+.seg button:disabled{color:var(--ink4);cursor:not-allowed}
+.dd{position:relative}
+.dd>summary,.btn{display:flex;align-items:center;gap:6px;font-size:12px;border:1px solid var(--line2);border-radius:6px;padding:7px 10px;background:#fff;color:var(--ink);cursor:pointer;text-decoration:none}
+.dd>.panel{position:absolute;right:0;top:38px;z-index:950;width:270px;background:#fff;border:1px solid var(--line2);border-radius:8px;box-shadow:0 8px 24px rgba(15,42,68,.14);padding:12px;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.dd>.panel.wide{width:min(520px,92vw)}
+.panel b.h{color:var(--navy)}
+.banner{background:#fbf5e8;border-bottom:1px solid #e3cf9f;color:#5e4710;font-size:12px;padding:7px 22px}
+main{flex:1;padding:18px 22px 28px}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;align-items:stretch}
+.foot{margin-top:16px;font-size:11px;color:var(--ink3);line-height:1.5}
+
+.tile{position:relative;background:#fff;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-width:0}
+.tile.dash{border-style:dashed}
+.th{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px 0}
+.code{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--acc);background:var(--accbg);border-radius:4px;padding:2px 6px;flex:none}
+.tt{font-size:11px;font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.05em;flex:1;min-width:0;line-height:1.3}
+.ib{width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:6px;cursor:pointer;border:1px solid var(--line);background:#fff;color:#3e6a8a;flex:none;padding:0}
+.ib:hover{border-color:var(--navy);color:var(--navy)}
+.tb{padding:10px 14px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.pop{position:absolute;inset:8px;z-index:800;background:#fff;border:1px solid var(--line2);border-radius:10px;box-shadow:0 8px 24px rgba(15,42,68,.14);padding:14px 16px;display:flex;flex-direction:column;gap:8px;overflow:auto;font-size:13px;line-height:1.5}
+.pop .l{font-size:11px;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em}
+.pop .x{align-self:flex-end;border:0;background:transparent;color:var(--link);cursor:pointer;font-size:12px}
+.formula{font-family:var(--mono);background:#f3f5f8;border-radius:6px;padding:10px 12px;white-space:pre-wrap;font-size:12.5px;line-height:1.55}
+.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}.r2{grid-row:span 2}
+.kv{font-family:var(--mono);font-size:26px;font-weight:500;color:var(--ink)}.kv small{font-size:14px;color:var(--ink3)}
+.ks{font-size:12px;color:var(--ink3)}
+.chip{font-size:12px;font-weight:600}.chip.ok{color:var(--ok)}.chip.warn{color:var(--warn)}.chip.bad{color:var(--bad)}.chip.neu{color:var(--ink3)}
+.tag{font-size:10px;font-weight:700;border-radius:4px;padding:3px 6px;color:#fff;flex:none}.tag.alerta{background:var(--baddot)}.tag.atencion{background:var(--warndot)}
+.btns{display:flex;flex-wrap:wrap;gap:4px}
+.bt{font-size:12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;padding:5px 9px;cursor:pointer}
+.bt.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.bt:disabled{opacity:.45;cursor:not-allowed}
+.cnt{flex:1;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column}.cnt span:first-child{font-family:var(--mono);font-size:22px;font-weight:500}.cnt span:last-child{font-size:11px;color:var(--ink2)}
+.box{background:#f3f5f8;border-radius:8px;padding:8px 10px}
+.lab{font-size:11px;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em}
+.note{font-size:12px;color:var(--ink3);line-height:1.5}
+.txt{font-size:13px;line-height:1.55;color:var(--ink)}
+details.more>summary{padding:6px 0;color:var(--link);font-size:13px}
+.row{display:flex;gap:10px;padding:8px 0;border-top:1px solid #eef0f3;font-size:12.5px;line-height:1.45}
+table.t{border-collapse:collapse;width:100%;font-size:12.5px}
+table.t th{text-align:left;font-weight:600;color:var(--ink3);font-size:11px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line);padding:6px 8px;position:sticky;top:0;background:#fff}
+table.t td{border-bottom:1px solid #eef0f3;padding:6px 8px;vertical-align:top}
+table.t td.n{font-family:var(--mono);text-align:right;white-space:nowrap}
+.scroll{max-height:360px;overflow:auto}
+
+.years{display:flex;flex-wrap:wrap;gap:6px}
+.yb{display:flex;align-items:center;gap:8px;border-radius:6px;padding:6px 10px;cursor:pointer;border:1px solid var(--line2);background:#fff;color:var(--ink);font-size:13px}
+.yb.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.mb{height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:6px;cursor:pointer;border:1px solid;font-size:12px;padding:0}
+.mb span:first-child{font-size:10px}.mb span:last-child{font-weight:600}
+.mb.v{background:var(--okbg);border-color:var(--okdot);color:var(--ok)}.mb.p{background:var(--warnbg);border-color:var(--warndot);color:var(--warn)}.mb.n{background:var(--badbg);border-color:#c98a83;color:var(--bad)}.mb.x{background:#fff;border:1px dashed var(--line2);color:var(--ink4);cursor:default}
+.mb.sel{outline:2px solid var(--navy);outline-offset:2px}.mb:disabled{opacity:.3;cursor:not-allowed}
+
+.map{position:relative;min-height:380px;flex:1;border-radius:8px;overflow:hidden;background:#dfe5ec}
+.map.tall{min-height:520px}
+.leaflet-container{font-family:'IBM Plex Sans',system-ui,sans-serif}
+.legend{background:rgba(255,255,255,.95);border-radius:6px;padding:6px 10px;font-size:11px;line-height:1.4;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.legend .bar{height:10px;width:170px;border-radius:3px;margin:3px 0}
+.legend .ends{display:flex;justify-content:space-between;font-family:var(--mono)}
+.mapctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12px;color:var(--ink2)}
+.mapctl label{display:flex;gap:5px;align-items:center}
+
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .ax{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
+.chart .gl{stroke:#e6e9ee;stroke-width:1}
+.chart .hit{fill:transparent;cursor:pointer}
+#tip{position:fixed;z-index:2000;pointer-events:none;background:var(--navy);color:#fff;border-radius:6px;padding:6px 9px;font-size:12px;line-height:1.4;max-width:260px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.lg{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--ink2);align-items:center}
+.lg i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.lg i.dot{width:9px;height:9px;border-radius:50%}
+
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);padding:0 14px}
+.tabs button{border:0;background:transparent;padding:10px 12px;cursor:pointer;font-size:13px;color:var(--ink3);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+.acc{border:1px solid var(--line);border-radius:10px;background:#fff}
+.acc>summary{display:flex;align-items:center;gap:10px;padding:12px 14px;font-weight:600;color:var(--navy);font-size:14px}
+.acc>summary::after{content:'▾';margin-left:auto;color:var(--ink3)}
+.acc[open]>summary::after{content:'▴'}
+.acc .in{padding:0 14px 14px;font-size:13px;line-height:1.6;color:var(--ink);display:flex;flex-direction:column;gap:8px}
+.mtop{display:none}
+.loading{padding:60px;text-align:center;color:var(--ink3)}
+
+@media (max-width:1180px){.s2{grid-column:span 4}.s3{grid-column:span 6}.s4,.s5,.s7,.s8{grid-column:span 12}.s6{grid-column:span 12}}
+@media (max-width:900px){
+ .side{position:fixed;left:0;top:0;z-index:1200;transform:translateX(-100%);transition:transform .2s}
+ .side.open{transform:none;box-shadow:0 0 0 100vmax rgba(0,0,0,.35)}
+ .mtop{display:flex}
+ header.top{padding:10px 14px}main{padding:12px}
+ .s2,.s3{grid-column:span 6}
+}
+@media (max-width:560px){.s2{grid-column:span 6}.s3{grid-column:span 12}.kv{font-size:20px!important}.kv{font-size:22px}.tools{margin-left:0}}
+body.embed .side,body.embed .mtop .menu{display:none}
+body.embed .mtop{display:flex}
+@media print{.side,.tools,.ib{display:none}}
+</style>
+</head>
+<body>
+<div id="tip" role="tooltip"></div>
+<div class="app">
+<aside class="side" id="side" aria-label="Navegación">
+ <div class="brand"><b>HERMES</b><div>Observatorio satelital de embalses · Proyecto 64400</div></div>
+ <div style="padding:0 6px;display:flex;flex-direction:column;gap:6px"><label class="k" for="emb">Embalse</label><select id="emb"></select></div>
+ <nav class="nav" id="nav" aria-label="Secciones"></nav>
+ <div class="status" id="status">Cargando estado…</div>
+ <div class="sidebtns"><a id="lnkVivo" href="#" target="_blank" rel="noopener">↗ En vivo</a><a id="lnkManual" href="manual.html" target="_blank" rel="noopener">📘 Manual</a></div>
+</aside>
+<div class="mainwrap">
+ <div class="mtop" style="align-items:center;gap:10px;padding:10px 14px;background:var(--navy);color:#fff">
+  <button class="menu ib" id="btnMenu" aria-label="Abrir menú" style="background:var(--navy2);border-color:#2d5378;color:#fff">☰</button>
+  <b style="letter-spacing:.08em">HERMES</b>
+  <select id="secMovil" aria-label="Sección" style="margin-left:auto;background:var(--navy2);color:#fff;border:1px solid #2d5378;border-radius:6px;padding:6px"></select>
+ </div>
+ <header class="top" id="top"></header>
+ <div id="banner"></div>
+ <main id="main"><div class="loading">Cargando datos satelitales…</div></main>
+</div>
+</div>
+<script>
+'use strict';
+// HERMES · Dashboard v3 (O3)
+// Lee la API estática v1 (api/v1/) que publica el proceso automático.
+// No usa credenciales ni se conecta a Earth Engine: solo lee archivos.
+// Parámetros de URL: ?embalse=amani|betania  ?embed=1 (para la app)
+// Secciones: #panorama #estado #sedimento #mapa #series #alertas
+// #forzantes #bitacora #fundamento #datos
+const API = 'api/v1/';
+const VIVO = 'https://o3-proyecto-de-sedimentos.projects.earthengine.app/view/hermes-explorador';
+const NOM = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const NOMF = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const SECC = [
+ ['panorama','grid','Panorama general',null],
+ ['estado','gauge','Estado hidro-óptico','S1'],
+ ['sedimento','drop','Sedimentos en suspensión','S2'],
+ ['mapa','map','Distribución espacial','S3'],
+ ['series','chart','Evolución temporal','S4'],
+ ['alertas','bell','Anomalías y alertas','S5'],
+ ['forzantes','rain','Forzantes de cuenca','S6'],
+ ['bitacora','log','Bitácora y pronóstico','S7'],
+ ['fundamento','book','Fundamento científico','S8'],
+ ['datos','db','Datos y metadatos','S9']];
+const ICO = {
+ grid:'<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/>',
+ gauge:'<path d="M3 14a7 7 0 1 1 14 0"/><path d="M10 14l3-4"/>',
+ drop:'<path d="M10 2.5c3 4 5 6.6 5 9.2a5 5 0 0 1-10 0c0-2.6 2-5.2 5-9.2z"/><path d="M7.5 12.5a2.5 2.5 0 0 0 2.5 2.5"/>',
+ map:'<path d="M2 5l5-2 6 2 5-2v12l-5 2-6-2-5 2z"/><path d="M7 3v12M13 5v12"/>',
+ chart:'<path d="M3 17h14"/><path d="M4 13l4-5 3 3 5-6"/>',
+ bell:'<path d="M10 3a5 5 0 0 1 5 5v4l2 3H3l2-3V8a5 5 0 0 1 5-5z"/><path d="M8 17h4"/>',
+ rain:'<path d="M6 12a4 4 0 1 1 1-7.9A5 5 0 0 1 16 8a3 3 0 0 1 0 6H6z"/><path d="M7 16l-1 2M11 16l-1 2M15 16l-1 2"/>',
+ log:'<rect x="4" y="2" width="12" height="16" rx="2"/><path d="M7 6h6M7 10h6M7 14h3"/>',
+ book:'<path d="M3 4h5a2 2 0 0 1 2 2v11a2 2 0 0 0-2-2H3z"/><path d="M17 4h-5a2 2 0 0 0-2 2v11a2 2 0 0 1 2-2h5z"/>',
+ db:'<ellipse cx="10" cy="5" rx="6" ry="2.5"/><path d="M4 5v10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V5"/><path d="M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/>',
+ info:'<circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.3"/>',
+ sigma:'<path d="M15 4H5l5 6-5 6h10"/>',
+ down:'<path d="M10 3v10M6 9l4 4 4-4M4 17h12"/>',
+ cal:'<rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/>',
+ table:'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 8h14M3 12h14M8 4v12"/>'};
+const ic = (n, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (v, nd = 2) => (v == null || !isFinite(v)) ? '—' :
+  Number(v).toLocaleString('es-CO', {minimumFractionDigits: nd, maximumFractionDigits: nd}).replace('-', '−');
+const sgn = (v, nd = 2) => (v == null || !isFinite(v)) ? '—' : (v > 0 ? '+' : '') + fmt(v, nd);
+const mesTxt = (m) => m ? `${NOM[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}` : '—';
+const mesLargo = (m) => m ? `${NOMF[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}` : '—';
+const diaTxt = (f) => f ? `${+f.slice(8, 10)} ${NOM[+f.slice(5, 7) - 1]} ${f.slice(0, 4)}` : '—';
+const UNI = {km2: 'km²', adimensional: '', reflectancia: '', '%': '%', mm: 'mm', 'mg/L': 'mg/L', FNU: 'FNU', ha: 'ha'};
+const uni = (u) => UNI[u] !== undefined ? UNI[u] : (u || '');
+const median = (a) => { const s = a.filter((x) => x != null && isFinite(x)).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+function zRobusto(x, ref) { const v = ref.filter((y) => y != null && isFinite(y)); if (v.length < 10 || x == null) return null; const med = median(v); const mad = median(v.map((y) => Math.abs(y - med))); if (!mad) return null; return 0.6745 * (x - med) / mad; }
+function nivel(z, sentido) { if (z == null) return 'sin'; const zz = sentido === 'alto' ? z : sentido === 'bajo' ? -z : Math.abs(z); return zz >= 3.5 ? 'alerta' : zz >= 2 ? 'atencion' : 'normal'; }
+function rangos(a) { const idx = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]); const r = new Array(a.length); for (let i = 0; i < idx.length;) { let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++; const rk = (i + j) / 2 + 1; for (let k = i; k <= j; k++) r[idx[k][1]] = rk; i = j + 1; } return r; }
+function pearson(x, y) { const n = x.length; const mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n; let sxy = 0, sx = 0, sy = 0; for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sx += (x[i] - mx) ** 2; sy += (y[i] - my) ** 2; } return sx && sy ? sxy / Math.sqrt(sx * sy) : null; }
+function spearman(pares) { const p = pares.filter(([a, b]) => a != null && b != null && isFinite(a) && isFinite(b)); if (p.length < 6) return {rho: null, n: p.length}; return {rho: pearson(rangos(p.map((q) => q[0])), rangos(p.map((q) => q[1]))), n: p.length}; }
+const NIV = {normal: ['ok', '● Normal'], atencion: ['warn', '▲ Atención'], alerta: ['bad', '■ Alerta'], sin: ['neu', '○ Sin referencia (< 10 meses)'], no_aplica: ['neu', '○ Descriptivo']};
+const CAL = {valido: ['v', '✓', 'válido'], parcial: ['p', '◐', 'parcial'], no_valido: ['n', '✕', 'no válido']};
+
+
+const Q = new URLSearchParams(location.search);
+const ST = {emb: Q.get('embalse') || 'amani', sec: (location.hash || '#panorama').slice(1), mes: null, res: 'mensual',
+  cal: {valido: true, parcial: true, no_valido: false}, anioCal: null, var: 'ndti_mediana', capa: 'ndti', base: 'sat',
+  over: {pol: true, dom: true, cue: false, presa: true}, opac: 0.85, met: 'ndti', tab: 'A', periodo: 'todo', tabla: false,
+  alFiltro: 'todas', pop: ''};
+if (Q.get('embed') === '1') document.body.classList.add('embed');
+let CAT = null, EST = null; const DATA = {};
+let MAPA = null;
+
+
+const getJSON = (p) => fetch(API + p, {cache: 'no-cache'}).then((r) => { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); });
+const opt = (pr) => pr.catch(() => null);
+async function cargarEmbalse(id) {
+  if (DATA[id]) return DATA[id];
+  const c = CAT.embalses.find((e) => e.id === id);
+  const res = await getJSON(c.resumen);
+  const L = res.enlaces || {};
+  const [mens, esc, al, bit, cap, pol, dom, cue, bos, clf] = await Promise.all([
+    getJSON(L.series.mensual.json), L.series.escena ? opt(getJSON(L.series.escena.json)) : null,
+    opt(getJSON(L.alertas)), opt(getJSON(L.bitacora)), opt(getJSON(L.capas)), opt(getJSON(L.poligonos)),
+    opt(getJSON(L.dominio)), L.cuenca ? opt(getJSON(L.cuenca)) : null, L.bosque ? opt(getJSON(L.bosque)) : null,
+    L.clasificador ? opt(getJSON(L.clasificador)) : null]);
+  const d = {cfg: c, res, mens: mens.registros, esc: esc ? esc.registros : null, al, bit, cap, pol, dom, cue, bos, clf, L};
+  d.M = indexar(d.mens, 'mensual');
+  d.E = d.esc ? indexar(d.esc, 'escena') : null;
+  d.meses = Object.keys(d.M).sort();
+  DATA[id] = d; return d;
+}
+function indexar(regs, periodo) {
+  const M = {};
+  for (const r of regs) {
+    const k = periodo === 'mensual' ? r.fecha.slice(0, 7) : r.fecha;
+    const o = M[k] || (M[k] = {k, fecha: r.fecha, v: {}, q: {}, n: null, cob: null, calidad: null, nota: ''});
+    o.v[r.variable] = r.valor; o.q[r.variable] = r.calidad;
+    if (r.variable === 'cobertura_valida') { o.calidad = r.calidad; o.cob = r.valor; o.n = r.n_escenas; o.nota = r.nota || ''; }
+  }
+  for (const o of Object.values(M)) if (!o.calidad) { const q = Object.values(o.q); o.calidad = q.includes('valido') ? 'valido' : (q[0] || 'no_valido'); }
+  return M;
+}
+const VAR = (id) => (CAT.variables.find((v) => v.id === id) || {id, nombre: id, unidad: '', sentido_alerta: null});
+const D = () => DATA[ST.emb];
+function serie(d, varId, periodo = 'mensual', calidades = null) {
+  const M = periodo === 'escena' && d.E ? d.E : d.M;
+  const cal = calidades || Object.keys(ST.cal).filter((k) => ST.cal[k]);
+  return Object.values(M).filter((o) => o.v[varId] != null && cal.includes(o.q[varId] || o.calidad))
+    .sort((a, b) => a.fecha < b.fecha ? -1 : 1).map((o) => ({x: o.fecha, k: o.k, y: o.v[varId], q: o.q[varId] || o.calidad}));
+}
+const validos = (d, varId) => serie(d, varId, 'mensual', ['valido']).map((p) => p.y);
+function mesAnterior(d, mes, varId) { const ms = d.meses.filter((m) => m < mes && d.M[m].v[varId] != null && (d.M[m].q[varId] || d.M[m].calidad) === 'valido'); return ms.length ? ms[ms.length - 1] : null; }
+
+
+const INFO = {
+ ndti: ['El contraste entre la luz roja y la verde que devuelve el agua del embalse. Es un indicador relativo de sedimento en suspensión.', 'Comparar la turbidez entre meses y entre zonas del mismo embalse.', 'Más alto (menos negativo) = agua más turbia. El estado compara con el historial mensual del propio embalse. No equivale a mg/L.', 'NDTI = (B04 − B03) / (B04 + B03)\nB04 rojo 665 nm · B03 verde 560 nm\nvalor mensual = mediana de los píxeles de agua del interior', 'Lacaux et al. (2007), Remote Sensing of Environment 106(1), 66–74.'],
+ agua: ['La superficie del embalse cubierta por agua según Sentinel-2.', 'Seguir cambios de nivel y llenado del embalse.', 'Compárala con la lámina por radar: deberían ser parecidas. Una caída fuerte es una alerta.', 'NDWI = (B03 − B08) / (B03 + B08)\nÁrea = Σ píxeles con NDWI > 0 × área del píxel (10 m)', 'McFeeters (1996), International Journal of Remote Sensing 17(7), 1425–1432.'],
+ sar: ['La superficie de agua según el radar de Sentinel-1, que atraviesa las nubes.', 'Respaldar el área cuando hay nubes y verificar la medición óptica.', 'Si difiere más de 1 km² de la óptica se marca para revisión: viento sobre el agua o vegetación flotante pueden esconder agua al radar.', 'σ⁰(dB) = 10 · log₁₀(σ⁰)\nagua ⇔ σ⁰_VV < −18 dB (mediana mensual, filtro focal 30 m)', 'Twele et al. (2016), International Journal of Remote Sensing 37(13), 2990–3004.'],
+ cob: ['Qué porcentaje del embalse se pudo ver sin nubes ni sombras.', 'Decidir si los valores del mes son confiables.', '≥ 90 % válido · 60–90 % parcial · < 60 % no válido. Solo los meses válidos entran en estadísticas, alertas y pronóstico.', 'cobertura = píxeles válidos / píxeles del dominio × 100\nválido ⇔ Cloud Score+ ≥ 0,60 y SCL ∉ {0, 1, 3, 8, 9, 10, 11}', 'Pasquarella et al. (2023), Cloud Score+, CVPR Workshops (EarthVision).'],
+ lluvia: ['La lluvia acumulada en la cuenca aportante: en el mes (vista mensual) o en los 7 días anteriores a cada imagen.', 'Relacionar pulsos de sedimento con eventos de lluvia.', 'Lluvia alta seguida de NDTI alto = respuesta esperada de la cuenca. Es un dato auxiliar de otra misión (GPM).', 'lluvia = Σ tasa horaria GSMaP (mm/h × 1 h), promedio espacial en la cuenca HydroSHEDS', 'Kubota et al. (2020), GSMaP, en Satellite Precipitation Measurement (Springer), 355–373.'],
+ ndci: ['Un índice relativo de clorofila-a en el agua, señal de algas.', 'Detectar riesgo de crecimiento de algas (eutrofización).', 'Valores altos frente al historial del embalse = más clorofila. Relativo, sin calibrar.', 'NDCI = (B05 − B04) / (B05 + B04)\nB05 borde rojo 705 nm · B04 rojo 665 nm', 'Mishra y Mishra (2012), Remote Sensing of Environment 117, 394–406.'],
+ mapa: ['La imagen del mes con la capa elegida (color real, agua, turbidez, clorofila, sedimento estimado o clasificador) sobre un mapa satelital de alta resolución, con el contorno del agua.', 'Ubicar dónde hay más sedimento (entradas de ríos, cola del embalse) y comparar el contorno entre meses.', 'Las capas del embalse están a 10 m (Sentinel-2). El mapa de fondo es de alta resolución solo para ubicarse: no se usa para medir.', 'RGB = B04, B03, B02 · NDWI = (B03 − B08)/(B03 + B08) · NDTI = (B04 − B03)/(B04 + B03)\nPolígono = vectorización de NDWI > 0, área mínima 1 ha', 'McFeeters (1996); Lacaux et al. (2007); Pekel et al. (2016), Nature 540, 418–422.'],
+ anom: ['Cuántas evaluaciones del último año (cada observación válida × indicador con sentido de alerta) fueron normales, de atención o de alerta.', 'Enterarse de un comportamiento raro sin revisar todas las gráficas. Son las mismas que llegan al celular.', 'Una alerta = valor inusual para este embalse, no una concentración peligrosa. Turbidez y lluvia alertan si suben; la lámina de agua si baja.', 'Mᵢ = 0,6745 · (xᵢ − mediana) / MAD\natención Mᵢ ≥ 2 · alerta Mᵢ ≥ 3,5 · mínimo 10 observaciones válidas', 'Iglewicz y Hoaglin (1993), How to Detect and Handle Outliers, ASQC Quality Press.'],
+ bit: ['Un registro automático por fecha: lo observado, la comparación con el mes anterior, si se cumplió el pronóstico y el rango esperado para el mes siguiente.', 'Ver cómo evoluciona el análisis y medir qué tan bien anticipa el sistema.', '✓ el valor cayó dentro del rango esperado; ✕ se salió (anomalía o cambio real). Es una línea base estadística, no un modelo físico.', 'rango esperado = mediana ± 2 · MAD / 0,6745\ncon los meses válidos ANTERIORES a la fecha evaluada', 'Iglewicz y Hoaglin (1993); verificación de pronósticos: Wilks (2011), Statistical Methods in the Atmospheric Sciences, 3.ª ed., Academic Press.'],
+ serie: ['La serie del indicador elegido, mes a mes o imagen por imagen, con su calidad.', 'Ver tendencias, temporadas más turbias y valores fuera del patrón.', 'Punto lleno = válido; hueco = parcial. Los meses no válidos se omiten salvo que se activen en Filtros.', 'valor mensual = mediana por píxel de las imágenes válidas del mes (compuesto de mediana)\nvalor por imagen = mediana de la escena del día', 'Gorelick et al. (2017), Remote Sensing of Environment 202, 18–27.'],
+ forz: ['La lluvia en la cuenca y la pérdida de bosque aguas arriba, junto a la turbidez.', 'Explicar por qué sube el sedimento: más lluvia y más suelo expuesto suelen traer más sedimento.', 'ρ de Spearman cerca de +1 = cuando llueve más, el agua está más turbia. Es correlación, no causalidad.', 'ρ = correlación de Pearson entre los rangos de lluvia y NDTI\npérdida de bosque = Σ píxeles con pérdida en el año (dosel ≥ 30 % en 2000)', 'Spearman (1904); Hansen et al. (2013), Science 342, 850–853; Reiche et al. (2021), Environmental Research Letters 16, 024005.'],
+ met: ['Las distintas formas de detectar sedimento con Sentinel-2. Cada una se apoya en una propiedad física distinta de la luz que devuelve el agua.', 'Elegir con qué indicador ver el embalse y comprobar si los métodos coinciden.', 'Índices = relativos. mg/L y FNU = estimados con coeficientes de literatura, sin calibrar en este embalse: sirven como orden de magnitud.', 'Ver la fórmula de cada método en su ficha (S8.B).', 'Ver la referencia de cada método.'],
+ p50: ['El valor típico del método en todo el embalse ese mes.', 'Resumir la turbidez del embalse en un número comparable entre meses.', 'Compáralo con la posición en el historial.', 'P50 = mediana de los píxeles de agua del interior (dominio − 40 m)', 'Estadística robusta.'],
+ p90: ['El valor que solo supera el 10 % más turbio del embalse.', 'Detectar plumas o zonas con mucho sedimento aunque la mediana sea normal.', 'Si P90 sube mucho y P50 no, el sedimento está concentrado en una zona (p. ej. la entrada del río).', 'P90 = percentil 90 de los píxeles de agua del interior', 'Estadística descriptiva.'],
+ pos: ['En qué lugar queda este mes frente a todos los meses válidos registrados.', 'Saber si el mes es de agua clara, típica o turbia para este embalse.', 'Percentil bajo = más clara que la mayoría de meses; alto = más turbia.', 'percentil = % de meses válidos con valor menor', 'Estadística descriptiva.'],
+ z: ['Qué tan lejos está el valor de lo normal del embalse, en unidades robustas.', 'Decidir si el mes merece atención.', '|z| < 2 normal · 2–3,5 atención · ≥ 3,5 alerta.', 'z = 0,6745 · (x − mediana) / MAD', 'Iglewicz y Hoaglin (1993).'],
+ zonas: ['La turbidez en tres tercios del embalse según la distancia a la presa: cola (donde entra el río), centro y presa.', 'Ver cómo se asienta el sedimento a lo largo del embalse.', 'Lo esperado es cola más turbia y presa más clara: el sedimento se deposita al perder velocidad el agua.', 'zona = terciles de distancia en línea recta a la presa dentro del agua\nvalor = mediana del NDTI en cada zona', 'Morris y Fan (1998), Reservoir Sedimentation Handbook, McGraw-Hill.'],
+ conc: ['Qué tanto suben y bajan juntos los distintos métodos a lo largo de los meses.', 'Comprobar que la señal de sedimento es robusta y no un artefacto de un solo índice.', 'ρ cerca de +1 (o −1 en NDSSI, que baja con sedimento) = los métodos coinciden.', 'ρ de Spearman entre medianas mensuales de meses válidos', 'Spearman (1904), American Journal of Psychology 15, 72–101.'],
+ cal: ['El estado de la conversión de índices relativos a unidades físicas.', 'Dejar claro qué números son relativos y cuáles serían medidas reales.', 'Sin muestras de campo, mg/L y FNU son órdenes de magnitud con coeficientes publicados para otras aguas.', 'SPM = A·ρw / (1 − ρw/C) + B (Nechad, 665 nm)\nT = A·ρw / (1 − ρw/C) (Dogliotti, rojo / NIR)', 'Nechad et al. (2010), Remote Sensing of Environment 114(4), 854–866; Dogliotti et al. (2015), Remote Sensing of Environment 156, 157–168.'],
+ bosque: ['Hectáreas de bosque perdidas por año en la cuenca aportante y alertas recientes de deforestación por radar.', 'Identificar presiones en la cuenca que aumentan la erosión y el aporte de sedimento.', 'Barras altas = años con más deforestación. Las alertas RADD solo cubren bosque húmedo primario.', 'pérdida anual = Σ área de píxeles con lossyear = año, dosel 2000 ≥ 30 %\nalertas = Σ área con Alert = 3 (alta confianza) en el mes', 'Hansen et al. (2013), Science 342, 850–853; Reiche et al. (2021), Environmental Research Letters 16, 024005.'],
+ clf: ['Un clasificador Random Forest que decide píxel a píxel si hay agua, entrenado con referencia de largo plazo.', 'Tener una segunda delimitación del agua que no depende de un umbral fijo.', 'Se acepta si su área coincide con la del NDWI (IoU ≥ 0,7). La exactitud se mide en meses que el modelo no vio.', 'RF: 100 árboles · 8 variables (azul, verde, rojo, NIR, SWIR1, SWIR2, NDWI, MNDWI)\nIoU = |A ∩ B| / |A ∪ B|', 'Breiman (2001), Machine Learning 45, 5–32; Pekel et al. (2016).'],
+ pron: ['El rango donde se espera el próximo mes y el registro de aciertos del sistema.', 'Anticipar valores atípicos antes de que lleguen las imágenes.', 'Si el valor real cae fuera del rango, se marca ✕ en la bitácora.', 'rango = mediana ± 2 · MAD / 0,6745 de todos los meses válidos', 'Iglewicz y Hoaglin (1993); Wilks (2011).']
+};
+function tileHead(code, titulo, key, extra = '', compacto = false) {
+  if (compacto) return `<div class="th"><span class="code">${code}</span><span style="flex:1"></span>${botonesInfo(key)}</div><div class="tt" style="padding:6px 14px 0">${titulo}</div>`;
+  return `<div class="th"><span class="code">${code}</span><span class="tt">${titulo}</span>${extra}` + botonesInfo(key) + '</div>';
+}
+function botonesInfo(key) {
+  return (INFO[key] ?`<button class="ib" data-pop="${key}:i" aria-label="Qué muestra y para qué sirve" title="Qué muestra y para qué sirve">${ic('info', 16)}</button><button class="ib" data-pop="${key}:f" aria-label="Fórmula y referencia" title="Fórmula y referencia">${ic('sigma', 16)}</button>` : '');
+}
+function popHtml(key) {
+  const [k, t] = (ST.pop || '').split(':'); if (k !== key || !INFO[key]) return '';
+  const I = INFO[key];
+  if (t === 'i') return `<div class="pop"><div class="l">Qué muestra</div><div>${I[0]}</div><div class="l">Para qué sirve</div><div>${I[1]}</div><div class="l">Cómo leerlo</div><div>${I[2]}</div><button class="x" data-pop="">Cerrar ✕</button></div>`;
+  return `<div class="pop"><div class="l">Fórmula</div><div class="formula">${esc(I[3])}</div><div class="l">Referencia</div><div>${I[4]}</div><a href="#fundamento">Ver fundamento completo (S8) →</a><button class="x" data-pop="">Cerrar ✕</button></div>`;
+}
+const tile = (cls, code, titulo, key, body, extra = '', compacto = false) => `<section class="tile ${cls}" aria-label="${esc(titulo)}">${tileHead(code, titulo, key, extra, compacto)}${body}${popHtml(key)}</section>`;
+
+
+function escalaX(xs, x0, x1) { const t = xs.map((x) => Date.parse(x)); const a = Math.min(...t), b = Math.max(...t); return (x) => x0 + (b === a ? 0.5 : (Date.parse(x) - a) / (b - a)) * (x1 - x0); }
+function ticksY(lo, hi, n = 4) { const r = hi - lo || Math.abs(hi) || 1; const p = Math.pow(10, Math.floor(Math.log10(r / n))); const st = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => r / s <= n) || p * 10; const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(+v.toFixed(10)); return {t: out, nd: Math.max(0, -Math.floor(Math.log10(st)) + (st / p === 2.5 ? 1 : 0))}; }
+function ticksX(xs) { if (!xs.length) return []; const a = new Date(xs[0]), b = new Date(xs[xs.length - 1]); const meses = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth(); const paso = meses > 30 ? 6 : meses > 14 ? 3 : 1; const out = []; for (let y = a.getFullYear(), m = a.getMonth(); y * 12 + m <= b.getFullYear() * 12 + b.getMonth(); m++) { if (m > 11) { m = 0; y++; } if (m % paso === 0) out.push(`${y}-${String(m + 1).padStart(2, '0')}-01`); } return out; }
+// series: [{nombre, color, pts:[{x,y,q,tip}], linea:true}]  opciones: {alto, unidad, banda:[lo,hi], barras:true, etiquetas:true, nd} 
+function grafica(series, o = {}) {
+  const W = innerWidth < 600 ? 400 : 720, H = Math.round((o.alto || 240) * (innerWidth < 600 ? 0.8 : 1)), L = 54, R = o.etiquetas ? 70 : 14, T = 12, B = 26;
+  const todos = series.flatMap((s) => s.pts); if (!todos.length) return '<div class="note" style="padding:24px 0">Sin datos para los filtros elegidos.</div>';
+  const xs = [...new Set(todos.map((p) => p.x))].sort();
+  let lo = Math.min(...todos.map((p) => p.y)), hi = Math.max(...todos.map((p) => p.y));
+  if (o.banda) { lo = Math.min(lo, o.banda[0]); hi = Math.max(hi, o.banda[1]); }
+  if (o.barras || o.cero) lo = Math.min(0, lo);
+  const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.1 || 1; if (!(o.barras || o.cero) || lo < 0) lo -= pad; hi += pad;
+  const X = escalaX(xs.length > 1 ? xs : [xs[0], xs[0]], L, W - R), Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const ty = ticksY(lo, hi); const nd = o.nd != null ? o.nd : ty.nd;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria || 'gráfica')}">`;
+  ty.t.forEach((v) => { s += `<line class="gl" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 6}" y="${Y(v) + 3.5}" text-anchor="end">${fmt(v, nd)}</text>`; });
+  if (o.unidad) s += `<text class="ax" x="${L - 6}" y="${T - 2}" text-anchor="end">${esc(o.unidad)}</text>`;
+  const tx = ticksX(xs); tx.forEach((x) => { if (Date.parse(x) >= Date.parse(xs[0]) - 2e9 && Date.parse(x) <= Date.parse(xs[xs.length - 1]) + 2e9) s += `<text class="ax" x="${X(x)}" y="${H - 8}" text-anchor="middle">${NOM[+x.slice(5, 7) - 1]}${x.slice(5, 7) === '01' || x === tx[0] ? ' ' + x.slice(2, 4) : ''}</text>`; });
+  if (o.banda) s += `<rect x="${L}" y="${Y(o.banda[1])}" width="${W - R - L}" height="${Math.max(1, Y(o.banda[0]) - Y(o.banda[1]))}" fill="#1f5a8a" opacity=".08"/><text class="ax" x="${W - R - 4}" y="${Y(o.banda[1]) - 4}" text-anchor="end">rango esperado</text>`;
+  if (o.barras) {
+    const bw = Math.max(2, Math.min(18, (W - R - L) / (xs.length * 1.6)));
+    series.forEach((sr) => sr.pts.forEach((p) => { const y0 = Y(Math.max(0, lo)), y1 = Y(p.y); s += `<rect x="${X(p.x) - bw / 2}" y="${Math.min(y0, y1)}" width="${bw}" height="${Math.max(1, Math.abs(y0 - y1))}" rx="2" fill="${sr.color}" opacity="${p.q === 'valido' ? 1 : .55}"/><rect class="hit" x="${X(p.x) - bw}" y="${T}" width="${bw * 2}" height="${H - T - B}" data-tip="${esc(p.tip)}"/>`; }));
+  } else {
+    series.forEach((sr) => {
+      if (sr.linea !== false) { let d = ''; sr.pts.forEach((p, i) => { d += (i ? 'L' : 'M') + X(p.x).toFixed(1) + ',' + Y(p.y).toFixed(1); }); s += `<path d="${d}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round" opacity=".85"/>`; }
+      sr.pts.forEach((p) => { const hol = p.q !== 'valido'; s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${sr.r || 4}" fill="${hol ? '#fff' : sr.color}" stroke="${sr.color}" stroke-width="1.6"${p.q === 'no_valido' ? ' stroke-dasharray="2 2"' : ''}/><circle class="hit" cx="${X(p.x)}" cy="${Y(p.y)}" r="10" data-tip="${esc(p.tip)}"/>`; });
+    });
+    if (o.etiquetas) { // etiquetas directas al final de cada línea, separadas para que no se encimen
+      const et = series.filter((sr) => sr.pts.length).map((sr) => { const p = sr.pts[sr.pts.length - 1]; return {n: sr.nombre, c: sr.color, x: X(p.x) + 8, y: Y(p.y) + 4}; }).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < et.length; i++) if (et[i].y - et[i - 1].y < 13) et[i].y = et[i - 1].y + 13;
+      et.forEach((e) => { s += `<text x="${e.x}" y="${e.y}" font-size="11" fill="#1b2430" font-weight="600">${esc(e.n)}</text>`; });
+    }
+  }
+  return s + '</svg>';
+}
+function dispersion(pts, o = {}) {
+  const W = 360, H = 250, L = 52, R = 12, T = 12, B = 34;
+  if (pts.length < 2) return '<div class="note">Sin datos suficientes.</div>';
+  const xl = [Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x))], yl = [Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y))];
+  const px = (xl[1] - xl[0]) * .06 || 1, py = (yl[1] - yl[0]) * .08 || 1; xl[0] -= px; xl[1] += px; yl[0] -= py; yl[1] += py;
+  const X = (v) => L + (v - xl[0]) / (xl[1] - xl[0]) * (W - L - R), Y = (v) => T + (1 - (v - yl[0]) / (yl[1] - yl[0])) * (H - T - B);
+  const tx = ticksY(xl[0], xl[1], 4), ty = ticksY(yl[0], yl[1], 4);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria || 'dispersión')}">`;
+  ty.t.forEach((v) => { s += `<line class="gl" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L - 6}" y="${Y(v) + 3.5}" text-anchor="end">${fmt(v, ty.nd)}</text>`; });
+  tx.t.forEach((v) => { s += `<text class="ax" x="${X(v)}" y="${H - 18}" text-anchor="middle">${fmt(v, tx.nd)}</text>`; });
+  s += `<text class="ax" x="${(L + W - R) / 2}" y="${H - 3}" text-anchor="middle">${esc(o.xlab || '')}</text><text class="ax" x="${L - 6}" y="${T - 2}" text-anchor="end">${esc(o.ylab || '')}</text>`;
+  pts.forEach((p) => { s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4.5" fill="${p.q === 'valido' ? '#1f5a8a' : '#fff'}" stroke="#1f5a8a" stroke-width="1.5"/><circle class="hit" cx="${X(p.x)}" cy="${Y(p.y)}" r="10" data-tip="${esc(p.tip)}"/>`; });
+  return s + '</svg>';
+}
+function sparkline(vals) {
+  const v = vals.filter((x) => x != null); if (v.length < 2) return '';
+  const W = 120, H = 30, lo = Math.min(...v), hi = Math.max(...v);
+  const pts = v.map((y, i) => `${(4 + (W - 8) * i / (v.length - 1)).toFixed(1)},${(H - 4 - (H - 8) * (y - lo) / ((hi - lo) || 1)).toFixed(1)}`);
+  const [lx, ly] = pts[pts.length - 1].split(',');
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts.join(' ')}" fill="none" stroke="#3e6a8a" stroke-width="1.5"/><circle cx="${lx}" cy="${ly}" r="2.5" fill="#0f2a44"/></svg>`;
+}
+function leyendaGrad(L) { if (!L || !L.paleta) return ''; return `<div class="legend"><b>${esc(L.etiqueta || '')}</b><div class="bar" style="background:linear-gradient(90deg,${L.paleta.join(',')})"></div><div class="ends"><span>${fmt(L.min, 2)}</span><span>${fmt(L.max, 2)}</span></div></div>`; }
+function csvDescarga(nombre, filas) {
+  if (!filas.length) return; const cols = Object.keys(filas[0]);
+  const txt = [cols.join(',')].concat(filas.map((f) => cols.map((c) => { const v = f[c]; return v == null ? '' : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v; }).join(','))).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + txt], {type: 'text/csv'})); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+
+function pintarLateral() {
+  const d = D(); const nAl = d && d.al ? (d.al.activas || []).length : 0;
+  document.getElementById('nav').innerHTML = SECC.map(([id, ico, t, c]) => `<a href="#${id}" class="${ST.sec === id ? 'on' : ''}"${ST.sec === id ? ' aria-current="page"' : ''}>${ic(ico)}<span>${t}</span>${id === 'alertas' && nAl ? `<span class="n">${nAl}</span>` : ''}${c ? `<span class="c">${c}</span>` : ''}</a>`).join('');
+  document.getElementById('secMovil').innerHTML = SECC.map(([id, , t, c]) => `<option value="${id}"${ST.sec === id ? ' selected' : ''}>${c ? c + ' · ' : ''}${t}</option>`).join('');
+  if (EST) {
+    const g = new Date(EST.generado_utc); const prox = new Date(Date.UTC(g.getUTCFullYear(), g.getUTCMonth(), g.getUTCDate() + (g.getUTCHours() * 60 + g.getUTCMinutes() >= 617 ? 1 : 0), 10, 17));
+    const f = (x) => `${x.getUTCDate()} ${NOM[x.getUTCMonth()]}, ${String(x.getUTCHours()).padStart(2, '0')}:${String(x.getUTCMinutes()).padStart(2, '0')} UTC`;
+    const auto = /automatico/.test(EST.origen || '');
+    document.getElementById('status').innerHTML = `<b><svg width="8" height="8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="${EST.exito ? '#5fb37f' : '#d9534f'}"/></svg>${EST.exito ? 'Sistema en línea' : 'Última ejecución con error'}</b>Datos generados ${f(g)}<br>${auto ? 'Próxima actualización ' + f(prox) : 'Origen: ' + esc(EST.origen)}<br>Procesamiento ${esc(EST.version_procesamiento || '')} · API ${esc(EST.version_api)}`;
+  }
+}
+function calendario(d) {
+  const anios = [...new Set(d.meses.map((m) => m.slice(0, 4)))];
+  const ab = ST.anioCal || ST.mes.slice(0, 4);
+  let h = `<div class="years">${anios.map((y) => { const f = d.meses.filter((m) => m.startsWith(y)); const nv = f.filter((m) => d.M[m].calidad === 'valido').length; return `<button class="yb${y === ab ? ' on' : ''}" data-anio="${y}" aria-expanded="${y === ab}"><b>${y}</b><span style="font-size:11px">${nv}/${f.length} válidos</span>${y === ab ? '▴' : '▾'}</button>`; }).join('')}</div>`;
+  h += `<div class="months" role="group" aria-label="Meses de ${ab}">` + NOM.map((nm, i) => {
+    const k = `${ab}-${String(i + 1).padStart(2, '0')}`; const o = d.M[k];
+    if (!o) return `<button class="mb x" disabled aria-label="${nm} ${ab}: sin imágenes"><span>${nm}</span><span>—</span></button>`;
+    const c = CAL[o.calidad] || CAL.no_valido; const off = ST.soloValidos && o.calidad !== 'valido';
+    return `<button class="mb ${c[0]}${k === ST.mes ? ' sel' : ''}" data-mes="${k}"${off ? ' disabled' : ''} aria-label="${nm} ${ab}: ${c[2]}, ${fmt(o.cob, 0)} % visible"><span>${nm}</span><span>${c[1]}</span></button>`;
+  }).join('') + '</div>';
+  const o = d.M[ST.mes];
+  h += `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-act="soloValidos"${ST.soloValidos ? ' checked' : ''}> Mostrar solo meses válidos</label>`;
+  h += `<div class="note">✓ válido (≥ 90 % visible) · ◐ parcial (60–90 %) · ✕ no válido (&lt; 60 %)<br><b>${mesLargo(ST.mes)}</b>: ${o ? CAL[o.calidad][2] + ', ' + (o.n || '—') + ' imágenes, ' + fmt(o.cob, 1) + ' % visible' : 'sin datos'}</div>`;
+  return h;
+}
+function pintarCabecera() {
+  const d = D(); const r = d.res; const sec = SECC.find((s) => s[0] === ST.sec) || SECC[0];
+  const eg = r.estado_general; const pc = {normal: ['ok', 'Estado normal'], atencion: ['warn', 'Atención'], alerta: ['bad', 'Alerta'], sin_datos: ['neu', 'Sin datos']}[eg] || ['neu', eg];
+  const uv = r.ultima_escena_valida || {};
+  const o = d.M[ST.mes]; const calp = o ? CAL[o.calidad] : null;
+  document.getElementById('top').innerHTML = `<div style="display:flex;flex-direction:column;gap:2px;min-width:0"><h1>${sec[3] ? `<span class="code" style="vertical-align:3px;margin-right:8px">${sec[3]}</span>` : ''}${sec[2]}</h1><div class="sub">${esc(d.cfg.nombre)} · ${esc(d.cfg.region)} · Sentinel-2 L2A y Sentinel-1 GRD · 10 m</div></div>
+  <div class="tools">
+   <span class="pill ${pc[0]}"><svg width="8" height="8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg>${pc[1]}</span>
+   <span class="pill neu">Última imagen válida ${diaTxt(uv.fecha)}${uv.edad_dias != null ? ' · hace ' + uv.edad_dias + ' d' : ''}</span>
+   <details class="dd" id="ddCal"><summary aria-label="Elegir periodo">${ic('cal', 16)} Periodo: <b>${mesTxt(ST.mes)}</b> ${calp ? `<span class="chip ${calp[0] === 'v' ? 'ok' : calp[0] === 'p' ? 'warn' : 'bad'}">${calp[1]}</span>` : ''} ▾</summary><div class="panel wide">${calendario(d)}</div></details>
+   <div class="seg" role="group" aria-label="Resolución temporal"><button data-res="mensual" class="${ST.res === 'mensual' ? 'on' : ''}">Mensual</button><button data-res="escena" class="${ST.res === 'escena' ? 'on' : ''}"${d.E ? '' : ' disabled title="Este embalse publica solo compuestos mensuales"'}>Por imagen</button></div>
+   <details class="dd"><summary>Filtros ▾</summary><div class="panel"><b class="h">Calidad de los datos</b>
+    ${Object.entries({valido: 'Válido (≥ 90 %)', parcial: 'Parcial (60–90 %)', no_valido: 'No válido (< 60 %)'}).map(([k, t]) => `<label><input type="checkbox" data-cal="${k}"${ST.cal[k] ? ' checked' : ''}> ${t}</label>`).join('')}
+    <div class="note">Afecta series, mapas y tablas. Las estadísticas (z, pronóstico, concordancia) usan siempre solo meses válidos.</div>
+    <button class="bt" data-act="resetFiltros" style="align-self:flex-start">Restablecer</button></div></details>
+   <a class="btn" href="${API + d.L.series[ST.res === 'escena' && d.L.series.escena ? 'escena' : 'mensual'].csv}" download title="Descargar la serie completa (CSV)">${ic('down', 16)} CSV</a>
+  </div>`;
+  const ue = r.ultima_escena || {};
+  document.getElementById('banner').innerHTML = ue.fecha && ue.calidad !== 'valido' && ue.fecha !== uv.fecha ?
+    `<div class="banner">La imagen más reciente (${ue.periodo === 'mensual' ? mesTxt(ue.fecha.slice(0, 7)) : diaTxt(ue.fecha)}) tiene ${fmt(ue.cobertura_pct, 1)} % del embalse visible: los indicadores usan la última imagen válida y los compuestos mensuales válidos.</div>` : '';
+}
+
+
+const KPIS = [
+ ['S1.1', 'Índice de turbidez · NDTI', 'ndti', 'ndti_mediana', 3],
+ ['S1.2', 'Lámina de agua · óptica', 'agua', 'area_agua', 2],
+ ['S1.3', 'Lámina de agua · radar SAR', 'sar', 'area_agua_s1', 2],
+ ['S1.4', 'Cobertura válida', 'cob', 'cobertura_valida', 1],
+ ['S1.5', 'Precipitación en la cuenca', 'lluvia', 'lluvia_cuenca_mensual', 0],
+ ['S1.6', 'Clorofila · NDCI', 'ndci', 'ndci_mediana', 3]];
+function kpi([code, titulo, key, vid, nd], cls = 's2') {
+  const d = D(); const o = d.M[ST.mes] || {v: {}, q: {}}; const meta = VAR(vid); let v = o.v[vid];
+  const ant = mesAnterior(d, ST.mes, vid); const dv = (v != null && ant) ? v - d.M[ant].v[vid] : null;
+  const ref = validos(d, vid); const z = vid === 'cobertura_valida' ? null : zRobusto(v, ref);
+  let niv = meta.sentido_alerta ? nivel(z, meta.sentido_alerta) : 'no_aplica';
+  let chip = NIV[niv];
+  if (vid === 'cobertura_valida') chip = o.calidad === 'valido' ? ['ok', '● Válido (≥ 90 %)'] : o.calidad === 'parcial' ? ['warn', '◐ Parcial (60–90 %)'] : ['bad', '✕ No válido (< 60 %)'];
+  let extra = '';
+  if (vid === 'area_agua_s1' && v != null && o.v.area_agua != null) { const df = v - o.v.area_agua; extra = `${sgn(df, 2)} km² vs óptica`; if (Math.abs(df) > 1) chip = ['warn', '▲ Revisar vs óptica']; }
+  if ((o.q[vid] || o.calidad) !== 'valido' && v != null && vid !== 'cobertura_valida') chip = ['warn', `◐ Mes ${CAL[o.q[vid] || o.calidad][2]}: valor orientativo`];
+  if (v == null) chip = ['neu', '○ Sin dato este mes'];
+  const ult12 = d.meses.filter((m) => m <= ST.mes).slice(-12).map((m) => (d.M[m].q[vid] || d.M[m].calidad) === 'valido' ? d.M[m].v[vid] : null);
+  const body = `<div class="tb" style="gap:4px"><div class="kv">${fmt(v, nd)}<small> ${uni(meta.unidad)}</small></div><div class="ks">${vid === 'cobertura_valida' ? (o.n || '—') + ' imágenes en el mes' : (vid.startsWith('lluvia') ? 'media en la cuenca' : vid === 'area_agua_s1' ? 'VV < −18 dB' : 'mediana en el agua') + ' · ' + mesTxt(ST.mes)}</div><div class="chip ${chip[0]}">${chip[1]}${z != null ? ` · z = ${fmt(z, 2)}` : ''}</div><div class="ks">${extra ? extra + ' · ' : ''}${dv != null ? sgn(dv, nd) + ' vs ' + mesTxt(ant) : ''}${vid === 'ndti_mediana' ? ' · <a href="#sedimento">S2 →</a>' : ''}</div>${sparkline(ult12)}</div>`;
+  return tile(cls, code, titulo, key, body, '', true);
+}
+function tileMapa(cls, code, alto) {
+  const d = D(); const capas = (d.cap && d.cap.capas) || [];
+  const tipos = [['rgb', 'Color real'], ['ndwi', 'Agua · NDWI'], ['ndti', 'Turbidez · NDTI'], ['ndci', 'Clorofila · NDCI'], ['sst', 'Sedimento mg/L*'], ['rf', 'Clasificador']];
+  const disp = new Set(capas.filter((c) => c.fecha.slice(0, 7) === ST.mes).map((c) => c.capa));
+  const btns = `<div class="btns" role="group" aria-label="Capa">${tipos.map(([t, n]) => `<button class="bt${ST.capa === t ? ' on' : ''}" data-capa="${t}"${disp.has(t) ? '' : ' title="Sin imagen de esta capa para el mes elegido"'}>${n}</button>`).join('')}</div>`;
+  const mesesConCapa = [...new Set(capas.map((c) => c.fecha.slice(0, 7)))].sort();
+  const pid = d.pol && d.pol.poligonos.find((p) => p.periodo_id === ST.mes);
+  const aviso = disp.has(ST.capa) ? '' : `<div class="note" style="color:var(--warn)">No hay imagen ${ST.capa.toUpperCase()} para ${mesTxt(ST.mes)}. Hay imágenes para ${mesesConCapa.length} meses recientes válidos o parciales: ${mesesConCapa.slice(-6).map((m) => `<a href="#" data-mes="${m}">${mesTxt(m)}</a>`).join(', ')}${mesesConCapa.length > 6 ? '…' : ''}</div>`;
+  const ctl = `<div class="mapctl"><span>Fondo:</span><div class="seg"><button data-base="sat" class="${ST.base === 'sat' ? 'on' : ''}">Satélite alta resolución</button><button data-base="mapa" class="${ST.base === 'mapa' ? 'on' : ''}">Mapa</button></div>
+   <label><input type="checkbox" data-over="pol"${ST.over.pol ? ' checked' : ''}> Contorno del agua</label><label><input type="checkbox" data-over="dom"${ST.over.dom ? ' checked' : ''}> Dominio de referencia (JRC)</label>${d.cue ? `<label><input type="checkbox" data-over="cue"${ST.over.cue ? ' checked' : ''}> Cuenca aportante</label>` : ''}${d.cfg.presa ? `<label><input type="checkbox" data-over="presa"${ST.over.presa ? ' checked' : ''}> Presa</label>` : ''}
+   <label>Opacidad <input type="range" min="0.2" max="1" step="0.05" value="${ST.opac}" data-act="opac" style="width:90px"></label>
+   ${pid ? `<a class="btn" href="${API + pid.url}" download>${ic('down', 14)} Contorno ${mesTxt(ST.mes)} (GeoJSON)</a>` : ''}</div>`;
+  const body = `<div class="tb" style="flex:1">${btns}<div class="map${alto ? ' tall' : ''}" id="mapa"></div>${aviso}${ctl}<div class="note">Lámina del mes: <b>${fmt((d.M[ST.mes] || {v: {}}).v.area_agua, 2)} km²</b>${d.cfg.area_referencia_km2 ? ` · referencia ${fmt(d.cfg.area_referencia_km2, 1)} km²` : ''} · capas a 10 m (Sentinel-2) · *mg/L estimado con coeficientes de literatura, sin calibrar.</div></div>`;
+  return tile(cls, code, `Distribución espacial · ${mesLargo(ST.mes)}`, 'mapa', body);
+}
+function montarMapa() {
+  const el = document.getElementById('mapa'); if (!el || !window.L) return;
+  if (MAPA) { MAPA.remove(); MAPA = null; }
+  const d = D(); const lim = d.cfg.limites;
+  MAPA = L.map(el, {zoomControl: true, attributionControl: true, scrollWheelZoom: false});
+  const base = ST.base === 'sat'
+    ? L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19, attribution: 'Fondo: Esri, Maxar, Earthstar Geographics'})
+    : L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {maxZoom: 19, attribution: '© OpenStreetMap · © CARTO'});
+  base.addTo(MAPA);
+  MAPA.fitBounds(lim);
+  const cap = ((d.cap && d.cap.capas) || []).find((c) => c.fecha.slice(0, 7) === ST.mes && c.capa === ST.capa);
+  if (cap) L.imageOverlay(API + cap.url, cap.limites, {opacity: ST.opac, alt: `${ST.capa} ${ST.mes}`}).addTo(MAPA);
+  if (ST.over.dom && d.dom) L.geoJSON(d.dom, {style: {color: '#ffffff', weight: 1.5, dashArray: '4 4', fill: false}}).addTo(MAPA);
+  if (ST.over.cue && d.cue) { const c = L.geoJSON(d.cue, {style: {color: '#f2a600', weight: 2, fill: false}}).addTo(MAPA); MAPA.fitBounds(c.getBounds()); }
+  if (ST.over.presa && d.cfg.presa) L.circleMarker(d.cfg.presa, {radius: 6, color: '#fff', weight: 2, fillColor: '#a5433a', fillOpacity: 1}).bindTooltip('Presa').addTo(MAPA);
+  const pid = d.pol && d.pol.poligonos.find((p) => p.periodo_id === ST.mes);
+  if (ST.over.pol && pid) fetch(API + pid.url).then((r) => r.json()).then((g) => { if (MAPA) L.geoJSON(g, {style: {color: '#00e5ff', weight: 1.6, fill: false}}).addTo(MAPA); }).catch(() => {});
+  const leg = L.control({position: 'bottomleft'});
+  leg.onAdd = () => { const div = L.DomUtil.create('div'); const lg = d.cap && d.cap.leyendas && d.cap.leyendas[ST.capa]; div.innerHTML = cap ? (ST.capa === 'rgb' ? '<div class="legend"><b>Color real</b> · B04 B03 B02</div>' : leyendaGrad(lg)) : ''; return div; };
+  leg.addTo(MAPA);
+  setTimeout(() => MAPA && MAPA.invalidateSize(), 60);
+}
+function resumenAnomalias(d) {
+  const al = d.al; if (!al) return null;
+  const hist = al.historico || []; const base = /escena/.test(al.metodo.base) && d.E ? 'escena' : 'mensual';
+  const M = base === 'escena' ? d.E : d.M; const fechas = Object.keys(M).sort(); const fin = fechas[fechas.length - 1];
+  const ini = new Date(Date.parse(fin) - 365 * 864e5).toISOString().slice(0, 10);
+  const vars = CAT.variables.filter((v) => v.sentido_alerta).map((v) => v.id);
+  let total = 0; Object.values(M).forEach((o) => { if (o.fecha > ini) vars.forEach((v) => { if (o.v[v] != null && (o.q[v] || o.calidad) === 'valido') total++; }); });
+  const rec = hist.filter((h) => h.fecha > ini);
+  const nA = rec.filter((h) => h.nivel === 'alerta').length, nT = rec.filter((h) => h.nivel === 'atencion').length;
+  return {total, normal: Math.max(0, total - nA - nT), nA, nT, rec: rec.slice().reverse(), base, ini};
+}
+function tileAnomalias(cls, code) {
+  const d = D(); const a = resumenAnomalias(d);
+  if (!a) return tile(cls, code, 'Detección de anomalías', 'anom', '<div class="tb note">Sin datos de alertas.</div>');
+  const c = (n, l, col, bg) => `<div class="cnt" style="background:${bg}"><span style="color:${col}">${n}</span><span>${l}</span></div>`;
+  const ult = a.rec[0];
+  const body = `<div class="tb"><div style="display:flex;gap:8px">${c(a.normal, 'normales', 'var(--ok)', '#eef6f1')}${c(a.nT, 'atención', 'var(--warn)', '#fbf5e8')}${c(a.nA, 'alerta', 'var(--bad)', '#f8eceb')}</div>
+   ${ult ? `<div style="display:flex;gap:10px;align-items:center;font-size:13px"><span class="tag ${ult.nivel}">${ult.nivel === 'alerta' ? 'ALERTA' : 'ATENCIÓN'}</span><span>${esc(VAR(ult.variable).nombre)} · ${ult.periodo === 'mensual' ? mesTxt(ult.fecha.slice(0, 7)) : diaTxt(ult.fecha)} · z = ${fmt(ult.z_robusto, 2)}</span></div>` : '<div class="note">Sin anomalías en el último año.</div>'}
+   <div class="note">${a.total} evaluaciones desde ${diaTxt(a.ini)} (${a.base === 'escena' ? 'cada imagen válida' : 'cada mes válido'} × indicadores con sentido de alerta). <a href="#alertas">Ver S5 →</a></div></div>`;
+  return tile(cls, code, 'Detección de anomalías · último año', 'anom', body);
+}
+function tileBitacora(cls, code, completo) {
+  const d = D(); const b = d.bit; if (!b) return tile(cls, code, 'Bitácora analítica y pronóstico', 'bit', '<div class="tb note">Sin bitácora.</div>');
+  const p = b.pronostico || {}; const R = p.rangos || {};
+  const ent = b.entradas || []; const sel = ent.find((e) => e.fecha.slice(0, 7) === ST.mes) || ent[0];
+  const fila = (e) => `<div class="row"><span style="flex:none;width:70px;font-weight:600;color:var(--navy)">${mesTxt(e.fecha.slice(0, 7))}</span><span style="flex:none;width:44px;font-weight:700;color:${e.evaluados && e.aciertos === e.evaluados ? 'var(--ok)' : e.evaluados ? 'var(--bad)' : 'var(--ink3)'}">${e.evaluados ? (e.aciertos === e.evaluados ? '✓' : '✕') + ' ' + e.aciertos + '/' + e.evaluados : '—'}</span><span style="color:var(--ink2)">${esc(e.texto.replace(/^[^:]+: /, ''))}</span></div>`;
+  let lista = '';
+  if (completo) {
+    const anios = [...new Set(ent.map((e) => e.fecha.slice(0, 4)))];
+    lista = anios.map((y, i) => { const es = ent.filter((e) => e.fecha.startsWith(y)); const ok = es.reduce((s, e) => s + e.aciertos, 0), ev = es.reduce((s, e) => s + e.evaluados, 0); return `<details class="acc"${i === 0 ? ' open' : ''}><summary>${y} <span class="note" style="font-weight:400">· ${es.length} entradas · aciertos ${ok}/${ev}</span></summary><div class="in" style="gap:0">${es.map(fila).join('')}</div></details>`; }).join('');
+  } else lista = `<details class="more"><summary>Ver entradas recientes ▾</summary>${ent.slice(0, 6).map(fila).join('')}<a href="#bitacora" style="font-size:12px">Bitácora completa (S7) →</a></details>`;
+  const des = b.desempeno || {};
+  const body = `<div class="tb"><div class="txt"><b style="color:var(--navy)">Síntesis ${sel ? mesTxt(sel.fecha.slice(0, 7)) : ''}:</b> ${sel ? esc(sel.texto.replace(/^[^:]+: /, '')) : '—'}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="box" style="flex:1;min-width:180px"><div class="lab">Pronóstico ${mesTxt(p.periodo)}</div>${R.ndti_mediana ? `<div style="font-size:13px">NDTI <b class="mono">${fmt(R.ndti_mediana[0], 3)} a ${fmt(R.ndti_mediana[1], 3)}</b></div>` : ''}${R.area_agua ? `<div style="font-size:13px">Lámina <b class="mono">${fmt(R.area_agua[0], 2)} a ${fmt(R.area_agua[1], 2)} km²</b></div>` : ''}<div class="note">con ${p.n_referencia || '—'} meses válidos</div></div>
+   <div class="box" style="flex:none;width:130px"><div class="lab">Aciertos</div><div class="mono" style="font-size:22px">${des.aciertos ?? '—'}/${des.evaluaciones ?? '—'}</div><div class="note">${des.tasa != null ? fmt(des.tasa * 100, 0) + ' % del registro' : ''}</div></div></div>${lista}</div>`;
+  return tile(cls, code, 'Bitácora analítica y pronóstico', 'bit', body);
+}
+function opcionesVar(d) {
+  const ids = [...new Set(d.mens.map((r) => r.variable).concat(d.esc ? d.esc.map((r) => r.variable) : []))];
+  const orden = ['ndti_mediana', 'ndti_p90', 'razon_b04_b03_mediana', 'b04_mediana', 'ndssi_mediana', 'sst_estimado_mediana', 'turbidez_estimada_mediana', 'ndti_zona_cola', 'ndti_zona_centro', 'ndti_zona_presa', 'area_agua', 'area_agua_s1', 'area_agua_rf', 'ndci_mediana', 'lluvia_cuenca_mensual', 'lluvia_cuenca_7d', 'cobertura_valida', 'iou_ndwi_scl', 'ndwi_mediana_agua', 'alertas_deforestacion'];
+  return orden.filter((v) => ids.includes(v)).concat(ids.filter((v) => !orden.includes(v)));
+}
+function tileSerie(cls, code, completo) {
+  const d = D(); let per = ST.res; let vid = ST.var;
+  const enEsc = d.E && Object.values(d.E).some((o) => o.v[vid] != null);
+  if (per === 'escena' && !enEsc) per = 'mensual';
+  if (per === 'mensual' && vid === 'lluvia_cuenca_7d') vid = 'lluvia_cuenca_mensual';
+  const meta = VAR(vid); let pts = serie(d, vid, per);
+  if (completo && ST.periodo !== 'todo') pts = pts.filter((p) => ST.periodo === '12' ? p.x >= new Date(Date.parse(pts.length ? pts[pts.length - 1].x : '2000-01-01') - 365 * 864e5).toISOString().slice(0, 10) : p.x.startsWith(ST.periodo));
+  const nd = /area|lluvia|cobertura|sst|turbidez|alertas/.test(vid) ? 2 : 3;
+  const tip = (p) => `${per === 'mensual' ? mesTxt(p.k) : diaTxt(p.x)} · ${fmt(p.y, nd)} ${uni(meta.unidad)} · ${CAL[p.q] ? CAL[p.q][2] : p.q}`;
+  const ptsT = pts.map((p) => ({...p, tip: tip(p)}));
+  const sel = `<select data-act="var" aria-label="Indicador" style="font-size:12px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;max-width:240px">${opcionesVar(d).map((v) => `<option value="${v}"${v === ST.var ? ' selected' : ''}>${esc(VAR(v).nombre)}</option>`).join('')}</select>`;
+  const extra = `${sel}<button class="ib" data-act="tabla" title="Ver tabla" aria-label="Ver tabla">${ic('table', 16)}</button><button class="ib" data-act="csvSerie" title="Descargar esta gráfica en CSV" aria-label="Descargar CSV">${ic('down', 16)}</button>`;
+  const pers = completo ? `<div class="btns" role="group" aria-label="Periodo">${[['todo', 'Todo'], ['12', 'Último año'], ...[...new Set(d.meses.map((m) => m.slice(0, 4)))].map((y) => [y, y])].map(([k, t]) => `<button class="bt${ST.periodo === k ? ' on' : ''}" data-periodo="${k}">${t}</button>`).join('')}</div>` : '';
+  const banda = (vid === 'ndti_mediana' || vid === 'area_agua') && per === 'mensual' && d.bit && d.bit.pronostico && d.bit.pronostico.rangos[vid] ? d.bit.pronostico.rangos[vid] : null;
+  const chart = grafica([{nombre: meta.nombre, color: 'var(--serie)', pts: ptsT, r: per === 'escena' ? 3 : 4}], {alto: completo ? 300 : 230, unidad: uni(meta.unidad), banda, aria: meta.nombre, barras: /lluvia|alertas_def/.test(vid)});
+  const tabla = ST.tabla ? `<div class="scroll"><table class="t"><thead><tr><th>${per === 'mensual' ? 'Mes' : 'Fecha'}</th><th>Valor</th><th>Calidad</th></tr></thead><tbody>${ptsT.slice().reverse().map((p) => `<tr><td>${per === 'mensual' ? mesTxt(p.k) : diaTxt(p.x)}</td><td class="n">${fmt(p.y, nd)}</td><td>${CAL[p.q] ? CAL[p.q][1] + ' ' + CAL[p.q][2] : p.q}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const v = validos(d, vid); const med = median(v);
+  const body = `<div class="tb">${pers}<div class="chart">${chart}</div>${tabla}<div class="lg"><span><i class="dot" style="background:var(--serie)"></i>válido</span><span><i class="dot" style="border:1.6px solid var(--serie);background:#fff"></i>parcial</span>${banda ? '<span><i style="background:#1f5a8a;opacity:.25;height:9px"></i>rango esperado próximo mes</span>' : ''}<span>${ptsT.length} ${per === 'mensual' ? 'meses' : 'imágenes'} · mediana de meses válidos ${fmt(med, nd)} ${uni(meta.unidad)} (n = ${v.length})</span></div>
+   <div class="note">${esc(meta.simple || '')} ${meta.tipo_dato === 'estimado_no_calibrado' ? '<b>Estimado sin calibración de campo: orden de magnitud.</b>' : ''}${meta.formula ? ` · <span class="mono">${esc(meta.formula)}</span>` : ''}${meta.referencia ? ` · ${esc(meta.referencia)}` : ''}</div></div>`;
+  return tile(cls, code, `Evolución temporal · ${per === 'mensual' ? 'mensual' : 'por imagen'}`, 'serie', body, extra);
+}
+function datosForzantes(d) {
+  const ll = 'lluvia_cuenca_mensual'; const meses = d.meses.filter((m) => d.M[m].v[ll] != null);
+  const pares = meses.filter((m) => d.M[m].calidad === 'valido' && d.M[m].v.ndti_mediana != null).map((m) => [d.M[m].v[ll], d.M[m].v.ndti_mediana, m]);
+  const rM = spearman(pares.map((p) => [p[0], p[1]]));
+  let rE = null, paresE = [];
+  if (d.E) { paresE = Object.values(d.E).filter((o) => o.calidad === 'valido' && o.v.lluvia_cuenca_7d != null && o.v.ndti_mediana != null).map((o) => [o.v.lluvia_cuenca_7d, o.v.ndti_mediana, o.fecha]); rE = spearman(paresE.map((p) => [p[0], p[1]])); }
+  return {meses, pares, rM, rE, paresE};
+}
+function tileForzantes(cls, code, completo) {
+  const d = D(); const f = datosForzantes(d); const ll = 'lluvia_cuenca_mensual';
+  const pts = f.meses.map((m) => ({x: m + '-01', k: m, y: d.M[m].v[ll], q: d.M[m].q[ll] || 'valido', tip: `${mesTxt(m)} · ${fmt(d.M[m].v[ll], 0)} mm`}));
+  const nd = serie(d, 'ndti_mediana', 'mensual', ['valido']).map((p) => ({...p, tip: `${mesTxt(p.k)} · NDTI ${fmt(p.y, 3)}`}));
+  const r = f.rM.rho;
+  const rTxt = r == null ? 'sin datos suficientes' : `ρ = ${fmt(r, 2)} (n = ${f.rM.n} meses válidos)`;
+  const lectura = r == null ? '' : Math.abs(r) < 0.3 ? 'Relación débil: en este embalse la lluvia del mes explica poco la turbidez.' : r > 0 ? 'Cuando llueve más en la cuenca, el agua tiende a estar más turbia.' : 'Relación inversa: los meses lluviosos no coinciden con agua más turbia (posible dilución o retraso).';
+  let body = `<div class="tb"><div class="lab">Lluvia mensual en la cuenca (mm)</div><div class="chart">${grafica([{nombre: 'Lluvia', color: '#257de0', pts}], {alto: completo ? 180 : 140, unidad: 'mm', barras: true, nd: 0, aria: 'lluvia mensual'})}</div>
+   <div class="lab">NDTI mensual (meses válidos, mismo eje de tiempo)</div><div class="chart">${grafica([{nombre: 'NDTI', color: 'var(--serie)', pts: nd}], {alto: completo ? 160 : 120, nd: 2, aria: 'NDTI mensual'})}</div>
+   <div class="txt"><b>Lluvia–NDTI:</b> ${rTxt}${f.rE && f.rE.rho != null ? `; por imagen (lluvia de 7 días previos) ρ = ${fmt(f.rE.rho, 2)}, n = ${f.rE.n}` : ''}. ${lectura} <span class="note">Correlación, no causalidad.</span></div>`;
+  if (completo) body += `<div style="display:flex;flex-wrap:wrap;gap:14px"><div style="flex:1;min-width:280px"><div class="lab">Dispersión mensual lluvia vs NDTI</div><div class="chart">${dispersion(f.pares.map((p) => ({x: p[0], y: p[1], q: 'valido', tip: `${mesTxt(p[2])} · ${fmt(p[0], 0)} mm · NDTI ${fmt(p[1], 3)}`})), {xlab: 'lluvia del mes (mm)', ylab: 'NDTI', aria: 'dispersión lluvia NDTI'})}</div></div>${f.paresE.length ? `<div style="flex:1;min-width:280px"><div class="lab">Por imagen: lluvia 7 d vs NDTI</div><div class="chart">${dispersion(f.paresE.map((p) => ({x: p[0], y: p[1], q: 'valido', tip: `${diaTxt(p[2])} · ${fmt(p[0], 0)} mm · NDTI ${fmt(p[1], 3)}`})), {xlab: 'lluvia 7 días previos (mm)', ylab: 'NDTI', aria: 'dispersión por imagen'})}</div></div>` : ''}</div>`;
+  body += `${completo ? '' : '<a href="#forzantes" style="font-size:12px">Forzantes completos, bosque y deforestación (S6) →</a>'}</div>`;
+  return tile(cls, code, 'Forzantes hidroclimáticos · lluvia y turbidez', 'forz', body);
+}
+function tileBosque(cls, code) {
+  const d = D(); const b = d.bos;
+  if (!b) return tile(cls, code, 'Cobertura boscosa de la cuenca', 'bosque', '<div class="tb note">Sin datos de bosque.</div>');
+  const pa = b.perdida_anual || []; const tot = pa.reduce((s, x) => s + x.ha, 0);
+  const pts = pa.map((x) => ({x: x.anio + '-07-01', y: x.ha, q: 'valido', tip: `${x.anio} · ${fmt(x.ha, 0)} ha perdidas`}));
+  const ult5 = pa.slice(-5).reduce((s, x) => s + x.ha, 0), prev5 = pa.slice(-10, -5).reduce((s, x) => s + x.ha, 0);
+  const am = b.alertas_mensuales || []; const totA = am.reduce((s, x) => s + x.ha, 0);
+  const cu = d.cue && d.cue.features ? d.cue.features[0].properties : (d.cue && d.cue.properties) || {};
+  const radd = !am.length ? '<div class="note">Alertas RADD: no disponibles en esta publicación (se recalculan en la próxima actualización).</div>' :
+    `<div class="lab">Alertas de deforestación por radar (RADD, alta confianza)</div><div class="chart">${grafica([{nombre: 'RADD', color: '#f47230', pts: am.map((x) => ({x: x.mes + '-01', y: x.ha, q: 'valido', tip: `${mesTxt(x.mes)} · ${fmt(x.ha, 1)} ha`}))}], {alto: 120, barras: true, unidad: 'ha', aria: 'alertas RADD'})}</div><div class="note">${fmt(totA, 1)} ha en ${am.filter((x) => x.ha > 0).length} de ${am.length} meses. RADD cubre bosque húmedo primario: en cuencas andinas puede subestimar.</div>`;
+  const body = `<div class="tb"><div style="display:flex;gap:8px;flex-wrap:wrap"><div class="box" style="flex:1;min-width:140px"><div class="lab">Cuenca aportante</div><div class="mono" style="font-size:18px">${fmt(cu.area_km2, 0)} km²</div><div class="note">${cu.n_subcuencas ? cu.n_subcuencas + ' subcuencas HydroBASINS' : ''}</div></div><div class="box" style="flex:1;min-width:140px"><div class="lab">Bosque en 2000</div><div class="mono" style="font-size:18px">${fmt(b.bosque_2000_ha, 0)} ha</div><div class="note">${esc(b.bosque_definicion || '')}</div></div><div class="box" style="flex:1;min-width:140px"><div class="lab">Pérdida 2001–${pa.length ? pa[pa.length - 1].anio : ''}</div><div class="mono" style="font-size:18px">${fmt(tot, 0)} ha</div><div class="note">${b.bosque_2000_ha ? fmt(100 * tot / b.bosque_2000_ha, 1) + ' % del bosque de 2000' : ''}</div></div></div>
+   <div class="lab">Pérdida anual de bosque (Hansen/UMD)</div><div class="chart">${grafica([{nombre: 'Pérdida', color: '#6d5414', pts}], {alto: 160, barras: true, unidad: 'ha', nd: 0, aria: 'pérdida anual de bosque'})}</div>
+   <div class="note">Últimos 5 años: ${fmt(ult5, 0)} ha · 5 años anteriores: ${fmt(prev5, 0)} ha (${prev5 ? sgn(100 * (ult5 - prev5) / prev5, 0) + ' %' : '—'}).</div>${radd}</div>`;
+  return tile(cls, code, 'Cobertura boscosa y deforestación en la cuenca', 'bosque', body);
+}
+
+
+const SED = [
+ {id: 'ndti', n: 'NDTI', v: 'ndti_mediana', p90: 'ndti_p90', capa: 'ndti', fis: 'El sedimento refleja más luz roja que verde: el índice sube con la turbidez.', f: '(B04 − B03) / (B04 + B03)', ref: 'Lacaux et al. (2007)', tipo: 'Índice relativo'},
+ {id: 'razon', n: 'Razón rojo/verde', v: 'razon_b04_b03_mediana', capa: 'ndti', fis: 'Mismo principio que el NDTI, sin normalizar: sensible a cambios suaves.', f: 'B04 / B03', ref: 'Doxaran et al. (2002)', tipo: 'Índice relativo'},
+ {id: 'rojo', n: 'Reflectancia roja', v: 'b04_mediana', p90: 'b04_p90', capa: 'ndti', fis: 'La retrodispersión de las partículas aumenta el brillo del agua en el rojo.', f: 'ρ(B04, 665 nm)', ref: 'Nechad et al. (2010)', tipo: 'Medida física (reflectancia)'},
+ {id: 'ndssi', n: 'NDSSI', v: 'ndssi_mediana', capa: 'ndti', fis: 'El agua clara es más azul que infrarroja; con sedimento el NIR sube y el índice baja.', f: '(B02 − B08) / (B02 + B08)', ref: 'Hossain et al. (2010)', tipo: 'Índice relativo (inverso)', inv: true},
+ {id: 'sst', n: 'Sólidos suspendidos (mg/L)', v: 'sst_estimado_mediana', p90: 'sst_estimado_p90', capa: 'sst', fis: 'Modelo semi-analítico que convierte la reflectancia roja en concentración.', f: 'SPM = A·ρw/(1 − ρw/C) + B · A = 355,85 · B = 1,74 · C = 0,1728', ref: 'Nechad et al. (2010)', tipo: 'Estimado sin calibrar'},
+ {id: 'fnu', n: 'Turbidez (FNU)', v: 'turbidez_estimada_mediana', capa: 'ndti', fis: 'Algoritmo rojo/NIR que cambia de banda cuando el agua es muy turbia.', f: 'T = A·ρw/(1 − ρw/C) · rojo A = 228,1, C = 0,1641 · NIR A = 3078,9, C = 0,2112', ref: 'Dogliotti et al. (2015)', tipo: 'Estimado sin calibrar'},
+ {id: 'zonas', n: 'NDTI por zonas', zonas: ['ndti_zona_cola', 'ndti_zona_centro', 'ndti_zona_presa'], v: 'ndti_mediana', capa: 'ndti', fis: 'Gradiente cola → presa: el sedimento se deposita cuando el río pierde velocidad.', f: 'mediana del NDTI en terciles de distancia a la presa', ref: 'Morris y Fan (1998)', tipo: 'Índice relativo por zona'}];
+function secSedimento() {
+  const d = D(); const mets = SED.filter((m) => m.zonas ? Object.values(d.M).some((o) => o.v.ndti_zona_cola != null) : Object.values(d.M).some((o) => o.v[m.v] != null));
+  if (!mets.find((m) => m.id === ST.met)) ST.met = 'ndti';
+  const m = mets.find((x) => x.id === ST.met); const meta = VAR(m.v); const o = d.M[ST.mes] || {v: {}, q: {}};
+  const nd = /sst|turbidez/.test(m.v) ? 2 : /b04/.test(m.v) ? 4 : 3;
+  const ref = validos(d, m.v); const x = o.v[m.v]; const z = zRobusto(x, ref);
+  const pct = x != null && ref.length ? 100 * ref.filter((y) => y < x).length / ref.length : null;
+  const sentido = m.inv ? 'bajo' : 'alto';
+  const niv = nivel(z, sentido);
+  const selector = `<div class="tb"><div class="btns" role="group" aria-label="Método">${mets.map((q) => `<button class="bt${q.id === ST.met ? ' on' : ''}" data-met="${q.id}">${esc(q.n)}</button>`).join('')}</div>
+   <div class="txt"><b>${esc(m.n)}</b> · <span class="note">${esc(m.tipo)}</span> — ${esc(m.fis)} <span class="mono" style="font-size:12px;background:#f3f5f8;border-radius:4px;padding:1px 6px">${esc(m.f)}</span> · ${esc(m.ref)}</div>
+   ${/sin calibrar/.test(m.tipo) ? '<div class="note" style="color:var(--warn)">Coeficientes publicados para otras aguas: el valor es un orden de magnitud. Para cifras reales se necesitan muestras de campo en este embalse (S2.8).</div>' : ''}</div>`;
+  const kt = (code, t, key, val, sub) => tile('s3', code, t, key, `<div class="tb" style="gap:4px"><div class="kv">${val}</div><div class="ks">${sub}</div></div>`, '', true);
+  let h = tile('s12', 'S2.1', 'Método de detección de sedimento', 'met', selector);
+  h += kt('S2.2', `Mediana en el embalse · ${mesTxt(ST.mes)}`, 'p50', `${fmt(x, nd)}<small> ${uni(meta.unidad)}</small>`, `${CAL[o.q[m.v] || o.calidad] ? CAL[o.q[m.v] || o.calidad][1] + ' mes ' + CAL[o.q[m.v] || o.calidad][2] : ''} · píxeles de agua interiores`);
+  h += kt('S2.3', 'Zonas más turbias · P90', 'p90', m.p90 ? `${fmt(o.v[m.p90], nd)}<small> ${uni(meta.unidad)}</small>` : '—', m.p90 ? 'el 10 % más turbio del embalse' : 'este método no publica P90');
+  h += kt('S2.4', 'Posición en el historial', 'pos', pct != null ? `P${fmt(pct, 0)}` : '—', pct == null ? '' : `${m.inv ? (pct < 33 ? 'más turbio' : pct > 66 ? 'más claro' : 'típico') : (pct < 33 ? 'más claro' : pct > 66 ? 'más turbio' : 'típico')} que los ${ref.length} meses válidos`);
+  h += kt('S2.5', 'Estado frente a lo habitual', 'z', z != null ? `<span class="chip ${NIV[niv][0]}" style="font-size:22px">${NIV[niv][1]}</span>` : '—', z != null ? `z = ${fmt(z, 2)} · ${m.inv ? 'alerta si baja' : 'alerta si sube'}` : 'menos de 10 meses válidos');
+  // mapa + serie
+  ST.capa = m.capa === 'sst' && ST.capa !== 'rgb' ? 'sst' : (ST.capa === 'rgb' ? 'rgb' : m.capa);
+  h += tileMapa('s7 r2', 'S2.6', false);
+  if (m.zonas) {
+    const cols = ['var(--s1)', 'var(--s2)', 'var(--s3)'], noms = ['Cola', 'Centro', 'Presa'];
+    const series = m.zonas.map((zv, i) => ({nombre: noms[i], color: cols[i], pts: serie(d, zv, 'mensual').map((p) => ({...p, tip: `${noms[i]} · ${mesTxt(p.k)} · ${fmt(p.y, 3)}`}))}));
+    const meds = m.zonas.map((zv) => median(validos(d, zv)));
+    h += tile('s5', 'S2.7', 'Gradiente cola → presa', 'zonas', `<div class="tb"><div class="chart">${grafica(series, {alto: 220, etiquetas: true, aria: 'NDTI por zona'})}</div><div class="lg">${noms.map((n, i) => `<span><i style="background:${cols[i]}"></i>${n}: mediana ${fmt(meds[i], 3)}</span>`).join('')}</div><div class="note">${meds[0] != null && meds[2] != null ? (Math.abs(meds[0] - meds[2]) < 0.02 ? `Diferencia cola − presa de ${fmt(meds[0] - meds[2], 3)}: las tres zonas tienen turbidez parecida en la mediana; el gradiente se ve mejor en meses de crecida (picos de la cola).` : meds[0] > meds[2] ? `La cola es más turbia que la zona de presa (diferencia ${fmt(meds[0] - meds[2], 3)}): el sedimento se asienta a lo largo del embalse, como se espera.` : 'La zona de presa no es más clara que la cola: revisar aportes laterales o resuspensión.') : ''}</div></div>`);
+  } else {
+    const pts = serie(d, m.v, 'mensual').map((p) => ({...p, tip: `${mesTxt(p.k)} · ${fmt(p.y, nd)} ${uni(meta.unidad)}`}));
+    h += tile('s5', 'S2.7', `Serie mensual · ${esc(m.n)}`, 'serie', `<div class="tb"><div class="chart">${grafica([{nombre: m.n, color: 'var(--serie)', pts}], {alto: 220, unidad: uni(meta.unidad), aria: m.n})}</div><div class="note">Punto lleno = mes válido; hueco = parcial.</div></div>`);
+  }
+  // concordancia
+  const base = d.meses.filter((k) => d.M[k].calidad === 'valido');
+  const filas = mets.filter((q) => !q.zonas && q.id !== 'ndti').map((q) => { const r = spearman(base.map((k) => [d.M[k].v.ndti_mediana, d.M[k].v[q.v]])); return [q, r]; });
+  const barra = (r) => r == null ? '' : `<div style="height:8px;background:#eef0f3;border-radius:4px;position:relative"><div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:#c5ccd6"></div><div style="position:absolute;top:0;bottom:0;border-radius:4px;background:${Math.abs(r) >= 0.7 ? '#3f7d58' : Math.abs(r) >= 0.4 ? '#c09a3e' : '#a5433a'};${r >= 0 ? 'left:50%;width:' + 50 * r + '%' : 'right:50%;width:' + 50 * -r + '%'}"></div></div>`;
+  h += tile('s5', 'S2.8', 'Concordancia entre métodos (vs NDTI)', 'conc', `<div class="tb">${filas.map(([q, r]) => `<div style="display:grid;grid-template-columns:150px 1fr 90px;gap:10px;align-items:center;font-size:12.5px"><span>${esc(q.n)}</span>${barra(r.rho)}<span class="mono" style="text-align:right">${r.rho == null ? '—' : 'ρ ' + fmt(r.rho, 2)}</span></div>`).join('')}<div class="note">ρ de Spearman entre medianas mensuales de ${base.length} meses válidos. Escala −1 a +1; el NDSSI debe ser negativo porque baja con el sedimento.</div></div>`);
+  h += tile('s12', 'S2.9', 'De índice a concentración · estado de la calibración', 'cal', `<div class="tb txt"><div style="display:flex;gap:10px;flex-wrap:wrap"><div class="box" style="flex:1;min-width:220px"><div class="lab">Hoy</div>Índices relativos (NDTI, B04/B03, NDSSI) y estimaciones de literatura (mg/L de Nechad et al. 2010; FNU de Dogliotti et al. 2015) <b>sin muestras de campo</b> en este embalse. Útiles para comparar meses y zonas, no para reportar concentraciones.</div><div class="box" style="flex:1;min-width:220px"><div class="lab">Para calibrar</div>Muestras de agua (sólidos suspendidos totales en mg/L, turbidez en NTU/FNU) tomadas el mismo día de un paso de Sentinel-2 (±1 día), en la cola, el centro y la presa, idealmente 15–30 muestras repartidas en temporada seca y lluviosa.</div><div class="box" style="flex:1;min-width:220px"><div class="lab">Qué cambiaría</div>Con esos pares se ajustan los coeficientes A y C (o una regresión con el índice) y los valores pasan a <i>estimado_calibrado</i>, con su error. La validación científica corresponde al equipo investigador.</div></div></div>`);
+  return h;
+}
+function secPanorama() {
+  let h = KPIS.map((k) => kpi(k)).join('');
+  h += tileMapa('s7 r2', 'S3', false) + tileAnomalias('s5', 'S5') + tileBitacora('s5', 'S7', false) + tileSerie('s7', 'S4', false) + tileForzantes('s5', 'S6', false);
+  return h;
+}
+function secEstado() {
+  const d = D(); let h = KPIS.map((k) => kpi(k, 's4')).join('');
+  const c = d.clf;
+  if (c) h += tileClasificador('s12', 'S1.7');
+  return h;
+}
+function tileClasificador(cls, code) {
+  const c = D().clf; if (!c) return '';
+  const est = c.estado || (c.iou_rf_ndwi_mediana >= 0.7 ? 'aceptado' : 'revisar');
+  const imp = Object.entries(c.importancia_relativa || {});
+  const mc = c.matriz_confusion || [[0, 0], [0, 0]];
+  return tile(cls, code, 'Clasificador de agua · Random Forest', 'clf', `<div class="tb"><div style="display:flex;flex-wrap:wrap;gap:8px">
+   <div class="box" style="flex:1;min-width:150px"><div class="lab">Estado</div><div class="chip ${est === 'aceptado' ? 'ok' : est === 'error' ? 'bad' : 'warn'}" style="font-size:16px">${est === 'aceptado' ? '● Aceptado' : est === 'error' ? '✕ Error' : '▲ Revisar'}</div><div class="note">${esc(c.criterio || 'IoU RF–NDWI ≥ 0,7')}</div></div>
+   <div class="box" style="flex:1;min-width:150px"><div class="lab">Exactitud · kappa</div><div class="mono" style="font-size:18px">${fmt(c.exactitud_global * 100, 1)} % · ${fmt(c.kappa, 3)}</div><div class="note">${esc(c.validacion || 'partición aleatoria')}</div></div>
+   <div class="box" style="flex:1;min-width:150px"><div class="lab">Coincidencia con NDWI</div><div class="mono" style="font-size:18px">IoU ${fmt(c.iou_rf_ndwi_mediana, 2)}</div><div class="note">área RF ${fmt(c.area_rf_mediana_km2, 2)} km²${c.area_ndwi_mediana_km2 ? ' vs NDWI ' + fmt(c.area_ndwi_mediana_km2, 2) + ' km²' : ''}</div></div>
+   <div class="box" style="flex:1;min-width:150px"><div class="lab">Muestras</div><div class="mono" style="font-size:18px">${c.n_agua != null ? c.n_agua + ' / ' + c.n_no_agua : (c.n_entrenamiento + c.n_prueba)}</div><div class="note">${c.n_agua != null ? 'agua / no agua · ' : ''}prueba n = ${c.n_prueba}</div></div></div>
+   <div style="display:flex;flex-wrap:wrap;gap:14px"><div style="flex:1;min-width:230px"><div class="lab">Matriz de confusión (prueba)</div><table class="t" style="max-width:300px"><thead><tr><th></th><th>pred. no agua</th><th>pred. agua</th></tr></thead><tbody><tr><td>no agua</td><td class="n">${mc[0][0]}</td><td class="n">${mc[0][1]}</td></tr><tr><td>agua</td><td class="n">${mc[1][0]}</td><td class="n">${mc[1][1]}</td></tr></tbody></table></div>
+   <div style="flex:1;min-width:230px"><div class="lab">Importancia de variables</div>${imp.map(([k, v]) => `<div style="display:grid;grid-template-columns:70px 1fr 50px;gap:8px;align-items:center;font-size:12px"><span>${esc(k)}</span><div style="height:8px;background:#eef0f3;border-radius:4px"><div style="height:8px;width:${100 * v / (imp[0][1] || 1)}%;background:#1f5a8a;border-radius:4px"></div></div><span class="mono" style="text-align:right">${fmt(v * 100, 1)} %</span></div>`).join('')}</div></div>
+   <div class="note">Meses de entrenamiento: ${(c.meses_entrenamiento || []).map(mesTxt).join(', ')}${c.meses_prueba && c.meses_prueba.length ? ' · de prueba (no vistos): ' + c.meses_prueba.map(mesTxt).join(', ') : ''}. ${esc(c.etiquetas || '')}. Limitación: ${esc(c.limitacion || '')}.</div></div>`);
+}
+function secMapa() { return tileMapa('s12', 'S3', true); }
+function secSeries() {
+  let h = tileSerie('s12', 'S4.1', true);
+  const d = D(); const o = ['area_agua', 'area_agua_s1', 'area_agua_rf'].filter((v) => d.mens.some((r) => r.variable === v));
+  if (o.length > 1) {
+    const cols = ['var(--s1)', 'var(--s2)', 'var(--s3)'], noms = {area_agua: 'Óptica', area_agua_s1: 'Radar', area_agua_rf: 'Clasificador'};
+    const series = o.map((v, i) => ({nombre: noms[v], color: cols[i], pts: serie(d, v, 'mensual').map((p) => ({...p, tip: `${noms[v]} · ${mesTxt(p.k)} · ${fmt(p.y, 2)} km²`}))}));
+    h += tile('s12', 'S4.2', 'Lámina de agua por tres métodos independientes', 'agua', `<div class="tb"><div class="chart">${grafica(series, {alto: 260, unidad: 'km²', etiquetas: true, aria: 'lámina de agua por método'})}</div><div class="lg">${o.map((v, i) => `<span><i style="background:${cols[i]}"></i>${noms[v]}: mediana ${fmt(median(validos(d, v)), 2)} km²</span>`).join('')}</div><div class="note">Si los tres coinciden, la delimitación es robusta. El radar puede subestimar con viento o vegetación flotante; el óptico depende de las nubes.</div></div>`);
+  }
+  return h;
+}
+function secAlertas() {
+  const d = D(); const al = d.al; let h = tileAnomalias('s5', 'S5.1');
+  const met = al ? al.metodo : {};
+  h += tile('s7', 'S5.2', 'Cómo se decide una alerta', 'anom', `<div class="tb txt"><div class="formula">Mᵢ = 0,6745 · (xᵢ − mediana) / MAD\natención: Mᵢ ≥ ${met.umbral_atencion ?? 2} · alerta: Mᵢ ≥ ${met.umbral_alerta ?? 3,5}\nmínimo ${met.n_minimo ?? 10} observaciones válidas</div><div>Base: ${esc(met.base || '')}. ${esc(met.nota || '')}</div><div class="note">Turbidez (NDTI), clorofila y lluvia alertan si suben; la lámina de agua (óptica y radar) si baja. ${esc(met.referencia || '')}.</div></div>`);
+  const hist = (al && al.historico || []).slice().reverse();
+  const vars = [...new Set(hist.map((x) => x.variable))];
+  const fil = hist.filter((x) => ST.alFiltro === 'todas' || x.variable === ST.alFiltro || x.nivel === ST.alFiltro);
+  const btns = `<div class="btns">${[['todas', 'Todas'], ['alerta', 'Solo alertas'], ['atencion', 'Solo atención'], ...vars.map((v) => [v, VAR(v).nombre])].map(([k, t]) => `<button class="bt${ST.alFiltro === k ? ' on' : ''}" data-alf="${k}">${esc(t)}</button>`).join('')}</div>`;
+  const anios = [...new Set(fil.map((x) => x.fecha.slice(0, 4)))];
+  const lista = anios.map((y, i) => { const xs = fil.filter((x) => x.fecha.startsWith(y)); return `<details class="acc"${i === 0 ? ' open' : ''}><summary>${y} <span class="note" style="font-weight:400">· ${xs.length} anomalías</span></summary><div class="in" style="gap:0">${xs.map((x) => `<div class="row"><span class="tag ${x.nivel}" style="align-self:flex-start">${x.nivel === 'alerta' ? 'ALERTA' : 'ATENCIÓN'}</span><span style="flex:none;width:90px;font-weight:600">${x.periodo === 'mensual' ? mesTxt(x.fecha.slice(0, 7)) : diaTxt(x.fecha)}</span><span style="color:var(--ink2)">${esc(x.mensaje || '')} <span class="note">· mediana de referencia ${fmt(x.mediana_referencia, 3)}, n = ${x.n_referencia}</span></span></div>`).join('')}</div></details>`; }).join('');
+  h += tile('s12', 'S5.3', 'Historial de anomalías', 'anom', `<div class="tb">${btns}${lista || '<div class="note">Sin anomalías con este filtro.</div>'}</div>`);
+  return h;
+}
+function secForzantes() { return tileForzantes('s7', 'S6.1', true) + tileBosque('s5', 'S6.2'); }
+function secBitacora() {
+  const d = D(); let h = tileBitacora('s7', 'S7.1', true);
+  const b = d.bit; const p = b && b.pronostico;
+  if (p) {
+    const pts = serie(d, 'ndti_mediana', 'mensual', ['valido']).map((q) => ({...q, tip: `${mesTxt(q.k)} · NDTI ${fmt(q.y, 3)}`}));
+    const v = (b.entradas || []).filter((e) => e.verificacion && e.verificacion.ndti_mediana !== undefined).map((e) => ({x: e.fecha, k: e.fecha.slice(0, 7), y: e.observado.ndti_mediana, q: e.verificacion.ndti_mediana ? 'valido' : 'parcial', tip: `${mesTxt(e.fecha.slice(0, 7))} · ${e.verificacion.ndti_mediana ? 'dentro' : 'FUERA'} del rango esperado (${fmt(e.esperado.ndti_mediana[0], 3)} a ${fmt(e.esperado.ndti_mediana[1], 3)})`}));
+    h += tile('s5', 'S7.2', 'Pronóstico de referencia y verificación', 'pron', `<div class="tb"><div class="chart">${grafica([{nombre: 'NDTI', color: 'var(--serie)', pts}, {nombre: 'verificación', color: '#a5433a', pts: v.filter((q) => q.q !== 'valido'), linea: false, r: 6}], {alto: 220, banda: p.rangos.ndti_mediana, aria: 'pronóstico NDTI'})}</div><div class="lg"><span><i class="dot" style="background:var(--serie)"></i>NDTI mensual válido</span><span><i class="dot" style="border:1.6px solid #a5433a;background:#fff"></i>fuera del rango esperado en su momento</span><span><i style="background:#1f5a8a;opacity:.25;height:9px"></i>rango para ${mesTxt(p.periodo)}</span></div><div class="note">${esc(b.metodo.nota || '')} ${esc(b.metodo.referencia || '')}.</div></div>`);
+  }
+  return h;
+}
+function secFundamento() {
+  const tabs = [['A', 'S8.A · Física de la medición'], ['B', 'S8.B · Índices y variables'], ['C', 'S8.C · Calidad de datos'], ['D', 'S8.D · Estadística, alertas y pronóstico'], ['E', 'S8.E · Modelos y cuenca'], ['F', 'S8.F · Limitaciones']];
+  const ac = (t, body, open) => `<details class="acc"${open ? ' open' : ''}><summary>${t}</summary><div class="in">${body}</div></details>`;
+  let c = '';
+  if (ST.tab === 'A') c = ac('¿Qué mide el satélite sobre el agua?', `<p>Sentinel-2 mide la <b>reflectancia</b> ρ: la fracción de luz solar que vuelve desde la superficie en 13 bandas (443–2190 nm). Sobre el agua, casi toda la señal útil proviene de la luz que entra en la columna de agua y es <b>retrodispersada</b> por partículas o <b>absorbida</b> por el agua, la clorofila y la materia orgánica disuelta.</p><div class="formula">ρw(λ) ≈ f · b_b(λ) / (a(λ) + b_b(λ))\nb_b = retrodispersión (sube con sedimento) · a = absorción total</div><p>Más sedimento ⇒ más b_b ⇒ el agua se ve más brillante, sobre todo en rojo e infrarrojo cercano. Por eso los índices de turbidez comparan rojo con verde (NDTI) y la concentración se estima desde el rojo (665 nm).</p><p class="note">Gordon et al. (1988), Journal of Geophysical Research 93(D9), 10909–10924; Mobley (1994), Light and Water, Academic Press; Kirk (2011), Light and Photosynthesis in Aquatic Ecosystems, 3.ª ed., Cambridge University Press.</p>`, true)
+    + ac('¿Por qué el agua aparece en el infrarrojo y el radar?', `<p>El agua absorbe casi toda la radiación del infrarrojo cercano (842 nm) y del infrarrojo de onda corta. Por eso el NDWI (verde vs NIR) separa agua de tierra: el agua tiene NDWI &gt; 0.</p><p>El radar de Sentinel-1 (banda C, 5,4 GHz) emite su propia señal. Una lámina de agua tranquila actúa como espejo y la refleja lejos del satélite: retrodispersión muy baja (σ⁰ VV &lt; −18 dB). Así se ve el embalse aunque haya nubes.</p><p class="note">McFeeters (1996); Ulaby y Long (2014), Microwave Radar and Radiometric Remote Sensing, University of Michigan Press; Twele et al. (2016).</p>`)
+    + ac('¿Qué resolución tiene y por qué 10 m?', `<p>Las bandas visibles y NIR de Sentinel-2 son de 10 m, con revisita de 5 días (2 satélites). Cada píxel resume 100 m² de agua. Es la mejor resolución gratuita, operativa y con física validada para el agua. El fondo de «Satélite alta resolución» del mapa (~1 m) sirve para ubicarse, no para medir: no tiene bandas calibradas ni fechas regulares.</p><p>Para ver detalle de ~1 m con medición haría falta PlanetScope/SkySat (programa académico de Planet) o vuelos con dron calibrados con muestras de campo: propuestas para la siguiente etapa.</p>`);
+  if (ST.tab === 'B') { const vs = CAT.variables; c = `<div class="scroll" style="max-height:none"><table class="t"><thead><tr><th>Variable</th><th>Qué es</th><th>Fórmula</th><th>Unidad · tipo</th><th>Referencia</th></tr></thead><tbody>${vs.map((v) => `<tr><td><b>${esc(v.nombre)}</b><div class="note mono">${esc(v.id)}</div></td><td>${esc(v.simple)}</td><td class="mono" style="font-size:12px">${esc(v.formula)}</td><td>${esc(uni(v.unidad) || '—')}<div class="note">${esc(v.tipo_dato.replace(/_/g, ' '))}</div></td><td>${esc(v.referencia)}</td></tr>`).join('')}</tbody></table></div>`; }
+  if (ST.tab === 'C') c = ac('Máscara de nubes y sombras', `<div class="formula">válido ⇔ Cloud Score+ cs_cdf ≥ 0,60  y  SCL ∉ {0 sin datos, 1 saturado, 3 sombra de nube, 8–10 nubes, 11 nieve}</div><p>Cloud Score+ estima, píxel a píxel, qué tan "limpia" es la observación comparando con una serie de referencia (Pasquarella et al., 2023). La clasificación de escena SCL de Sen2Cor añade sombras y saturación.</p>`, true)
+    + ac('Clasificación de calidad del mes o la imagen', `<div class="formula">cobertura = píxeles válidos / píxeles del dominio × 100\nválido ≥ 90 % · parcial 60–90 % · no válido &lt; 60 %\nno válido también si NDWI sale de [−1, 1]</div><p>El <b>dominio</b> es el agua que existió todos los años 2017–2021 según JRC Global Surface Water (Pekel et al., 2016), con 100 m de margen para el análisis y 40 m hacia adentro para las estadísticas del agua (evita mezcla con la orilla).</p>`)
+    + ac('Compuestos mensuales', `<p>Para cada mes se apilan todas las imágenes enmascaradas y se toma la <b>mediana por píxel</b>, que elimina restos de nubes y brillos. La mediana espacial dentro del agua da el valor del mes.</p><p class="note">Gorelick et al. (2017), Google Earth Engine, Remote Sensing of Environment 202, 18–27.</p>`)
+    + ac('Advertencia de NIR en 0 (Amaní)', `<p>En Amaní el agua es tan oscura en el infrarrojo que la corrección atmosférica deja muchos píxeles en reflectancia 0. No afecta al NDTI (rojo y verde) ni a la delimitación del agua, pero sí hace que NDSSI tome el valor 1. Se marca como advertencia en las notas de los datos.</p>`);
+  if (ST.tab === 'D') c = ac('Detección de anomalías · z robusto', `<div class="formula">Mᵢ = 0,6745 · (xᵢ − mediana) / MAD,   MAD = mediana(|xᵢ − mediana|)</div><p>Usa mediana y MAD en vez de media y desviación estándar: un valor extremo no deforma la referencia. 0,6745 hace que M sea comparable con un z normal. Umbrales: atención 2, alerta 3,5 (valor recomendado por Iglewicz y Hoaglin, 1993). Mínimo 10 observaciones válidas.</p>`, true)
+    + ac('Pronóstico de referencia y verificación', `<div class="formula">rango(t) = mediana ± 2 · MAD / 0,6745 de los meses válidos anteriores a t</div><p>Es una línea base estadística ("climatología robusta"): cualquier modelo futuro debe superarla. Cada mes se verifica si el valor cayó dentro del rango (acierto) y se acumula la tasa de aciertos (Wilks, 2011).</p>`)
+    + ac('Correlación lluvia–turbidez y concordancia', `<div class="formula">ρ = Pearson(rango(x), rango(y))</div><p>La correlación de rangos de Spearman (1904) mide si dos variables suben y bajan juntas aunque la relación no sea lineal, y es poco sensible a valores extremos.</p>`);
+  if (ST.tab === 'E') c = ac('Clasificador Random Forest de agua', `<p>Un bosque de 100 árboles de decisión (Breiman, 2001) usa 8 variables ópticas (azul, verde, rojo, NIR, SWIR1, SWIR2, NDWI, MNDWI). Etiquetas de referencia independientes de la imagen del mes: <b>agua</b> = interior del dominio JRC; <b>no agua</b> = anillo de 300–1500 m alrededor del embalse con ocurrencia de agua 0 %. Muestreo balanceado (mismo número de píxeles por clase) en hasta 12 meses repartidos en el registro.</p><div class="formula">validación: 1 de cada 3 meses se reserva (no visto)\nexactitud, kappa, exactitud de productor y usuario\ncontrol: IoU(RF, NDWI) ≥ 0,7 en meses válidos</div>`, true)
+    + ac('Lluvia en la cuenca (GSMaP)', `<p>Precipitación horaria de JAXA GSMaP operacional (casi tiempo real, 0,1°), sumada en el periodo y promediada en la cuenca aportante. La cuenca se delimita recorriendo aguas arriba las subcuencas HydroBASINS nivel 12 (Lehner y Grill, 2013). Se marca parcial si faltan más del 10 % de las horas.</p><p class="note">Kubota et al. (2020).</p>`)
+    + ac('Pérdida de bosque y alertas de deforestación', `<p><b>Hansen/UMD Global Forest Change v1.12</b>: pérdida anual de bosque 2001–2024 a 30 m (bosque = dosel ≥ 30 % en 2000). <b>RADD</b> (Wageningen): alertas de perturbación del bosque con radar Sentinel-1, casi en tiempo real, solo en bosque húmedo primario; se cuentan las de alta confianza.</p><p class="note">Hansen et al. (2013); Reiche et al. (2021).</p>`)
+    + ac('Zonas del embalse', `<p>El agua interior se divide en tres partes iguales por distancia en línea recta a la presa (terciles): presa, centro y cola. Es una aproximación: la distancia real a lo largo del cauce sería más precisa.</p>`);
+  if (ST.tab === 'F') c = ac('Limitaciones declaradas', `<ul style="margin:0;padding-left:18px;line-height:1.7"><li>NDTI, B04/B03, NDSSI y NDCI son <b>indicadores relativos sin calibrar</b>: no se interpretan como concentración ni deposición.</li><li>SST (mg/L) y turbidez (FNU) usan coeficientes de literatura sin muestras locales: orden de magnitud.</li><li>Reflectancia L2A (Sen2Cor) como aproximación de ρw, sin corrección de brillo solar ni de adyacencia (ACOLITE en la Etapa II).</li><li>Zonas por distancia en línea recta a la presa, no a lo largo del cauce.</li><li>La exactitud del clasificador se mide en meses no vistos del mismo embalse: sigue siendo optimista por la semejanza entre píxeles vecinos.</li><li>La relación lluvia–turbidez es correlación, no causalidad.</li><li>RADD cubre bosque húmedo primario: en cuencas andinas puede subestimar la deforestación.</li><li>Desde julio de 2026 la lámina por radar en Amaní depende solo de Sentinel-1C; en oct–nov 2026 se aparta más de 1 km² de la óptica y queda en revisión.</li><li>Los modelos matemáticos y su validación científica corresponden al equipo investigador.</li></ul>`, true);
+  return tile('s12', 'S8', 'Fundamento científico · cómo pasamos de imágenes a datos', 'met', `<div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${ST.tab === k}" class="${ST.tab === k ? 'on' : ''}" data-tab="${k}">${t}</button>`).join('')}</div><div class="tb" style="gap:10px">${c}</div>`);
+}
+function secDatos() {
+  const d = D(); const L = d.L; const base = new URL(API, location.href).href;
+  const enl = [['Catálogo de embalses y variables', 'catalogo.json'], ['Estado del proceso automático', 'estado.json'], ['Resumen (pantalla principal de la app)', L.resumen || d.cfg.resumen], ['Serie mensual · JSON', L.series.mensual.json], ['Serie mensual · CSV', L.series.mensual.csv], ...(L.series.escena ? [['Serie por imagen · JSON', L.series.escena.json], ['Serie por imagen · CSV', L.series.escena.csv]] : []), ['Alertas', L.alertas], ['Bitácora y pronóstico', L.bitacora], ['Capas del mapa (índice)', L.capas], ['Polígonos de agua (índice)', L.poligonos], ['Dominio de referencia · GeoJSON', L.dominio], ...(L.cuenca ? [['Cuenca aportante · GeoJSON', L.cuenca]] : []), ...(L.bosque ? [['Bosque y deforestación', L.bosque]] : []), ...(L.clasificador ? [['Clasificador', L.clasificador]] : [])];
+  let h = tile('s7', 'S9.1', 'Archivos de datos abiertos (API v1)', null, `<div class="tb"><div class="note">Base: <span class="mono">${esc(base)}</span> · se actualiza cada día · sin credenciales · formato largo de 13 campos (embalse, fecha, periodo, variable, valor, unidad, tipo_dato, fuente, calidad, cobertura_pct, n_escenas, versión, nota).</div><table class="t"><tbody>${enl.map(([t, u]) => `<tr><td>${esc(t)}</td><td><a href="${API + u}" target="_blank" rel="noopener" class="mono" style="font-size:12px">${esc(u)}</a></td></tr>`).join('')}</tbody></table></div>`);
+  const qc = d.res.calidad_global || {};
+  h += tile('s5', 'S9.2', 'Control de calidad del registro', 'cob', `<div class="tb"><table class="t"><tbody>${Object.entries(qc).filter(([k]) => k !== 'embalse').map(([k, v]) => `<tr><td>${esc(k.replace(/_/g, ' '))}</td><td class="n">${typeof v === 'number' ? fmt(v, Number.isInteger(v) ? 0 : 2) : esc(v)}</td></tr>`).join('')}</tbody></table></div>`);
+  h += tile('s7', 'S9.3', 'Integración con la app móvil', null, `<div class="tb txt"><div>La app puede <b>leer los datos</b> (recomendado para pantallas nativas) o <b>incrustar este dashboard</b> en una vista web.</div><div class="formula">Datos:      ${esc(base)}${esc(d.cfg.resumen)}\nIncrustado: ${esc(new URL('index.html', location.href).href.split('?')[0])}?embalse=${ST.emb}&embed=1#panorama</div><div class="note">Con <span class="mono">embed=1</span> se oculta la barra lateral y queda un menú compacto. Contrato de datos completo en el documento «Contrato de datos HERMES · API v1».</div></div>`);
+  h += tile('s5', 'S9.4', 'Procedencia y versiones', null, `<div class="tb"><table class="t"><tbody><tr><td>Generado</td><td class="mono">${esc(EST.generado_utc)}</td></tr><tr><td>Origen</td><td>${esc(EST.origen)}</td></tr><tr><td>Procesamiento</td><td>${esc(EST.version_procesamiento)}</td></tr><tr><td>API</td><td>${esc(EST.version_api)}</td></tr><tr><td>Motor</td><td>Google Earth Engine · proyecto no comercial</td></tr><tr><td>Código</td><td><a href="https://github.com/ojaco12/hermes-monitor" target="_blank" rel="noopener">github.com/ojaco12/hermes-monitor</a></td></tr></tbody></table><div class="note">Fuentes: Copernicus Sentinel-2 L2A y Sentinel-1 GRD (ESA), Cloud Score+ (Google), JRC Global Surface Water v1.4, JAXA GSMaP, HydroSHEDS, Hansen/UMD GFC v1.12, WUR RADD.</div></div>`);
+  return h;
+}
+
+
+async function render() {
+  const d = await cargarEmbalse(ST.emb);
+  if (!ST.mes || !d.M[ST.mes]) { const v = d.meses.filter((m) => d.M[m].calidad === 'valido'); ST.mes = v.length ? v[v.length - 1] : d.meses[d.meses.length - 1]; }
+  if (!d.E && ST.res === 'escena') ST.res = 'mensual';
+  pintarLateral(); pintarCabecera();
+  const f = {panorama: secPanorama, estado: secEstado, sedimento: secSedimento, mapa: secMapa, series: secSeries, alertas: secAlertas, forzantes: secForzantes, bitacora: secBitacora, fundamento: secFundamento, datos: secDatos}[ST.sec] || secPanorama;
+  const main = document.getElementById('main');
+  main.innerHTML = `<div class="grid">${f()}</div><div class="foot">Fuentes: Copernicus Sentinel-2 L2A y Sentinel-1 GRD vía Google Earth Engine · JRC Global Surface Water v1.4 · JAXA GSMaP · HydroSHEDS · Hansen/UMD GFC · WUR RADD. Índices relativos sin calibración de campo. Datos ${esc(EST.version_procesamiento || '')} · API ${esc(EST.version_api)} · generados ${esc(EST.generado_utc)}. Proyecto HERMES 64400 · Universidad Nacional de Colombia, sede Manizales.</div>`;
+  montarMapa();
+}
+function rerender() { const y = window.scrollY; render().then(() => window.scrollTo(0, y)); }
+
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-pop],[data-anio],[data-mes],[data-res],[data-cal],[data-act],[data-capa],[data-base],[data-met],[data-tab],[data-periodo],[data-alf]');
+  if (!t) { if (!e.target.closest('.dd')) document.querySelectorAll('details.dd[open]').forEach((x) => x.removeAttribute('open')); return; }
+  const ds = t.dataset;
+  if ('pop' in ds) { ST.pop = ST.pop === ds.pop ? '' : ds.pop; return rerender(); }
+  if (ds.anio) { e.preventDefault(); ST.anioCal = ds.anio; document.querySelector('#ddCal .panel').innerHTML = calendario(D()); return; }
+  if (ds.mes) { e.preventDefault(); ST.mes = ds.mes; ST.anioCal = null; return rerender(); }
+  if (ds.res) { ST.res = ds.res; return rerender(); }
+  if (ds.capa) { ST.capa = ds.capa; return rerender(); }
+  if (ds.base) { ST.base = ds.base; return rerender(); }
+  if (ds.met) { ST.met = ds.met; return rerender(); }
+  if (ds.tab) { ST.tab = ds.tab; return rerender(); }
+  if (ds.periodo) { ST.periodo = ds.periodo; return rerender(); }
+  if (ds.alf) { ST.alFiltro = ds.alf; return rerender(); }
+  if (ds.act === 'tabla') { ST.tabla = !ST.tabla; return rerender(); }
+  if (ds.act === 'resetFiltros') { ST.cal = {valido: true, parcial: true, no_valido: false}; return rerender(); }
+  if (ds.act === 'csvSerie') { const d = D(); const per = ST.res === 'escena' && d.E ? 'escena' : 'mensual'; const regs = (per === 'escena' ? d.esc : d.mens).filter((r) => r.variable === ST.var && ST.cal[r.calidad]); return csvDescarga(`hermes_${ST.emb}_${ST.var}_${per}.csv`, regs); }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target; const ds = t.dataset;
+  if (ds.cal) { ST.cal[ds.cal] = t.checked; return rerender(); }
+  if (ds.over) { ST.over[ds.over] = t.checked; return rerender(); }
+  if (ds.act === 'var') { ST.var = t.value; return rerender(); }
+  if (ds.act === 'soloValidos') { ST.soloValidos = t.checked; document.querySelector('#ddCal .panel').innerHTML = calendario(D()); return; }
+  if (ds.act === 'opac') { ST.opac = +t.value; MAPA && MAPA.eachLayer((l) => l.setOpacity && l instanceof L.ImageOverlay && l.setOpacity(ST.opac)); return; }
+  if (t.id === 'emb') { ST.emb = t.value; ST.mes = null; ST.anioCal = null; const u = new URL(location.href); u.searchParams.set('embalse', ST.emb); history.replaceState(null, '', u); document.getElementById('main').innerHTML = '<div class="loading">Cargando…</div>'; return render(); }
+  if (t.id === 'secMovil') { location.hash = t.value; }
+});
+document.addEventListener('input', (e) => { if (e.target.dataset.act === 'opac') { ST.opac = +e.target.value; MAPA && MAPA.eachLayer((l) => { if (l instanceof L.ImageOverlay) l.setOpacity(ST.opac); }); } });
+window.addEventListener('hashchange', () => { ST.sec = location.hash.slice(1) || 'panorama'; ST.pop = ''; document.getElementById('side').classList.remove('open'); render().then(() => window.scrollTo(0, 0)); });
+document.getElementById('btnMenu').addEventListener('click', (e) => { e.stopPropagation(); document.getElementById('side').classList.toggle('open'); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (ST.pop) { ST.pop = ''; rerender(); } document.getElementById('side').classList.remove('open'); } });
+const tip = document.getElementById('tip');
+document.addEventListener('mouseover', (e) => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.display = 'none'; return; } tip.textContent = t.dataset.tip; tip.style.display = 'block'; });
+document.addEventListener('mousemove', (e) => { if (tip.style.display === 'block') { const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x + 'px'; tip.style.top = (e.clientY + 14) + 'px'; } });
+document.addEventListener('touchstart', (e) => { const t = e.target.closest('[data-tip]'); if (t) { tip.textContent = t.dataset.tip; tip.style.display = 'block'; const r = t.getBoundingClientRect(); tip.style.left = Math.min(r.left, innerWidth - 270) + 'px'; tip.style.top = (r.top - 44) + 'px'; } else tip.style.display = 'none'; }, {passive: true});
+
+
+(async function () {
+  try {
+    [CAT, EST] = await Promise.all([getJSON('catalogo.json'), getJSON('estado.json')]);
+    if (!CAT.embalses.find((e) => e.id === ST.emb)) ST.emb = CAT.embalses[0].id;
+    document.getElementById('emb').innerHTML = CAT.embalses.map((e) => `<option value="${e.id}"${e.id === ST.emb ? ' selected' : ''}>${esc(e.nombre)}</option>`).join('');
+    document.getElementById('lnkVivo').href = VIVO;
+    if (!SECC.find((s) => s[0] === ST.sec)) ST.sec = 'panorama';
+    await render();
+  } catch (err) {
+    document.getElementById('main').innerHTML = `<div class="loading">No se pudieron cargar los datos (${esc(err.message)}). Si acaba de publicarse, espera unos minutos y recarga.</div>`;
+    console.error(err);
+  }
+})();
+</script>
+</body>
+</html>
