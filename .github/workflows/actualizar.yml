@@ -61,5 +61,6 @@ jobs:
             echo "Sin cambios: no hubo imágenes nuevas."
           else
             git commit -m "Actualización automática $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git pull --rebase --autostash origin main || true
             git push
           fi
