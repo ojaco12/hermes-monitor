@@ -140,21 +140,7 @@ def main(completo=False):
             leyendas = H.calcular_leyendas(mensual)
             _escribir_json(DATOS / "leyendas.json", leyendas)
 
-        # --- capas PNG: meses recientes válidos/parciales; se regeneran solo los recalculados
-        carpeta = DOCS / "api" / "v1" / clave / "capas"
-        objetivo = mensual[mensual.calidad.isin(["valido", "parcial"])].mes.tolist()[-H.N_CAPAS_MAX:]
-        capas = []
-        for mes in objetivo:
-            existentes = sorted(carpeta.glob(f"{mes}_*.png"))
-            if mes in recalc or not existentes:
-                capas += H.capas_mes(clave, mes, leyendas, clf, carpeta)
-            else:
-                capas += [{"mes": mes, "tipo": p.stem.split("_", 1)[1], "archivo": str(p)} for p in existentes]
-        for p in carpeta.glob("*.png"):
-            if p.stem.split("_", 1)[0] not in objetivo:
-                p.unlink()
-
-        # --- guardar estado
+        # --- guardar estado (antes de las capas: si algo falla después, lo calculado no se pierde)
         inv.to_csv(DATOS / f"inventario_{clave}.csv", index=False)
         mensual.to_csv(DATOS / f"metricas_mensual_{clave}.csv", index=False)
         if not diario.empty:
@@ -162,6 +148,23 @@ def main(completo=False):
         _escribir_json(DATOS / f"bosque_{clave}.json", bosque)
         _escribir_json(DATOS / f"clasificador_{clave}.json", rf_info)
         _escribir_json(DATOS / f"poligonos_agua_{clave}.geojson", pol)
+
+        # --- capas PNG: meses recientes válidos/parciales; se regeneran solo los recalculados
+        carpeta = DOCS / "api" / "v1" / clave / "capas"
+        objetivo = mensual[mensual.calidad.isin(["valido", "parcial"])].mes.tolist()[-H.N_CAPAS_MAX:]
+        capas = []
+        for mes in objetivo:
+            existentes = sorted(carpeta.glob(f"{mes}_*.png"))
+            if mes in recalc or not existentes:
+                try:
+                    capas += H.capas_mes(clave, mes, leyendas, clf, carpeta)
+                except Exception as exc:
+                    print("  capas omitidas", mes, str(exc)[:200], flush=True)
+            else:
+                capas += [{"mes": mes, "tipo": p.stem.split("_", 1)[1], "archivo": str(p)} for p in existentes]
+        for p in carpeta.glob("*.png"):
+            if p.stem.split("_", 1)[0] not in objetivo:
+                p.unlink()
 
         # --- series largas y paquete
         partes = [H.a_formato_largo(mensual, clave, "mensual")]
