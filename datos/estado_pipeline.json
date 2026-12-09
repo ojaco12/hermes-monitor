@@ -1,0 +1,1 @@
+{"ultima_ejecucion_utc": "2026-12-09T05:42:03Z", "duracion_min": 68.3, "version": "O3-v1.0", "escala_m": 10, "embalses": {"amani": {"imagenes_nuevas": 202, "meses_calculados": 36, "ultima_imagen": "2026-12-08", "rf_exactitud": 0.9988}, "betania": {"imagenes_nuevas": 144, "meses_calculados": 36, "ultima_imagen": "2026-12-08", "rf_exactitud": 0.975}}, "ejecuciones": 1}
