@@ -2738,3 +2738,6 @@ amani,2026-12-03,escena,lluvia_cuenca_7d,71.523723,mm,auxiliar,JAXA GSMaP operac
 amani,2026-12-08,escena,area_agua,0.0,km2,observado,Copernicus Sentinel-2 L2A · GEE COPERNICUS/S2_SR_HARMONIZED + GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED,no_valido,0.0,4.0,O3-v1.0,NDWI > 0.0; cobertura válida < 60 %
 amani,2026-12-08,escena,cobertura_valida,0.0,%,observado,Copernicus Sentinel-2 L2A · GEE COPERNICUS/S2_SR_HARMONIZED + GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED,no_valido,0.0,4.0,O3-v1.0,píxeles despejados en el embalse; cobertura válida < 60 %
 amani,2026-12-08,escena,lluvia_cuenca_7d,210.588564,mm,auxiliar,JAXA GSMaP operacional (casi tiempo real) · GEE JAXA/GPM_L3/GSMaP,valido,0.0,4.0,O3-v1.0,7 días antes de la imagen
+amani,2026-12-13,escena,area_agua,0.0,km2,observado,Copernicus Sentinel-2 L2A · GEE COPERNICUS/S2_SR_HARMONIZED + GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED,no_valido,0.0,4.0,O3-v1.0,NDWI > 0.0; cobertura válida < 60 %
+amani,2026-12-13,escena,cobertura_valida,0.0,%,observado,Copernicus Sentinel-2 L2A · GEE COPERNICUS/S2_SR_HARMONIZED + GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED,no_valido,0.0,4.0,O3-v1.0,píxeles despejados en el embalse; cobertura válida < 60 %
+amani,2026-12-13,escena,lluvia_cuenca_7d,122.843696,mm,auxiliar,JAXA GSMaP operacional (casi tiempo real) · GEE JAXA/GPM_L3/GSMaP,valido,0.0,4.0,O3-v1.0,7 días antes de la imagen
